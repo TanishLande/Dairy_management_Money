@@ -111,26 +111,26 @@ export async function getReportsData(
     // a. Monthly Billed from Orders
     const monthlyBilledAggregates = await db
       .select({
-        month: sql<string>`substring(${orders.date}, 1, 7)`,
+        month: sql<string>`to_char(${orders.date}, 'YYYY-MM')`,
         billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
       })
       .from(orders)
       .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
       .where(and(gte(orders.date, startDate), lte(orders.date, endDate)))
-      .groupBy(sql`substring(${orders.date}, 1, 7)`)
-      .orderBy(sql`substring(${orders.date}, 1, 7)`)
+      .groupBy(sql`to_char(${orders.date}, 'YYYY-MM')`)
+      .orderBy(sql`to_char(${orders.date}, 'YYYY-MM')`)
 
     // b. Monthly Stock and Expenses from Daily Ledger
     const monthlyLedgerAggregates = await db
       .select({
-        month: sql<string>`substring(${dailyLedgers.date}, 1, 7)`,
+        month: sql<string>`to_char(${dailyLedgers.date}, 'YYYY-MM')`,
         stockPurchased: sql<number>`coalesce(sum(${dailyLedgers.stockPurchased}), 0)`,
         expenses: sql<number>`coalesce(sum(${dailyLedgers.otherExpenses}), 0)`,
       })
       .from(dailyLedgers)
       .where(and(gte(dailyLedgers.date, startDate), lte(dailyLedgers.date, endDate)))
-      .groupBy(sql`substring(${dailyLedgers.date}, 1, 7)`)
-      .orderBy(sql`substring(${dailyLedgers.date}, 1, 7)`)
+      .groupBy(sql`to_char(${dailyLedgers.date}, 'YYYY-MM')`)
+      .orderBy(sql`to_char(${dailyLedgers.date}, 'YYYY-MM')`)
 
     const monthsSet = new Set<string>()
     monthlyBilledAggregates.forEach((m) => monthsSet.add(m.month))

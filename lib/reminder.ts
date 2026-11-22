@@ -79,11 +79,13 @@ export function renderReminderTemplate(
 ): string {
   let rendered = template
 
+  // Support both standard and alias placeholders, and prevent duplicate ₹ symbols
+  rendered = rendered.replace(/₹?\{amount_due\}/g, values.pending_amount)
+  rendered = rendered.replace(/₹?\{pending_amount\}/g, values.pending_amount)
+  rendered = rendered.replace(/₹?\{total_bill\}/g, values.total_bill)
+  rendered = rendered.replace(/₹?\{paid_amount\}/g, values.paid_amount)
   rendered = rendered.replace(/\{customer_name\}/g, values.customer_name)
-  rendered = rendered.replace(/\{pending_amount\}/g, values.pending_amount)
   rendered = rendered.replace(/\{month\}/g, values.month)
-  rendered = rendered.replace(/\{total_bill\}/g, values.total_bill)
-  rendered = rendered.replace(/\{paid_amount\}/g, values.paid_amount)
   rendered = rendered.replace(/\{dairy_name\}/g, values.dairy_name)
   rendered = rendered.replace(/\{upi_id\}/g, values.upi_id || "")
 

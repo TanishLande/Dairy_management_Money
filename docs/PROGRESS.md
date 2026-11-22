@@ -941,3 +941,29 @@
   - 12 sample customers with addresses and opening balances.
 - Verified dashboard query `getDashboardData()` executes successfully.
 - Vitest: 90/90 tests passing. Strict typecheck: 0 errors.
+
+---
+
+## Task: Fix Reports Query Date Formatting (`to_char`)
+- **Status**: Completed
+- **Date**: 2026-11-22
+
+### What Was Built
+- Fixed PostgreSQL error `function substring(date, integer, integer) does not exist` on `/reports`:
+  - In PostgreSQL, `orders.date` and `daily_ledgers.date` are native `DATE` columns, so calling `substring(date, 1, 7)` threw a type mismatch error.
+  - Replaced `substring(${orders.date}, 1, 7)` and `substring(${dailyLedgers.date}, 1, 7)` in [server/queries/reports.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/server/queries/reports.ts) with standard PostgreSQL date formatting: `to_char(${orders.date}, 'YYYY-MM')` and `to_char(${dailyLedgers.date}, 'YYYY-MM')`.
+- Verified `getReportsData()` query runs cleanly against Neon Postgres and returns formatted monthly profit, product sales, customer sales, and payment mode metrics.
+- Vitest: 90/90 tests passing. Strict typecheck: 0 errors.
+
+---
+
+## Task: Convert Reminder Modals to shadcn/ui Sheet & Template Placeholder Fix
+- **Status**: Completed
+- **Date**: 2026-11-22
+
+### What Was Built
+- Converted the **WhatsApp Send Queue / Broadcast Modal** ([components/dues/bulk-reminder-dialog.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/dues/bulk-reminder-dialog.tsx)) from a centered Dialog popup into a shadcn/ui **Sheet** drawer sliding from the right (`side="right"`), matching the "Add New Customer" form drawer design.
+- Converted the **Single Reminder Modal** ([components/dues/single-reminder-dialog.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/dues/single-reminder-dialog.tsx)) to a shadcn/ui **Sheet** drawer for consistent UX across both bulk and individual reminder flows.
+- Enhanced message template rendering in [lib/reminder.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/lib/reminder.ts):
+  - Supported `{amount_due}` as an alias for `{pending_amount}` so custom/seeded templates with `{amount_due}` render without remaining raw or creating double currency symbols (`₹`).
+- Verified all 90 tests pass and TypeScript typecheck succeeds.

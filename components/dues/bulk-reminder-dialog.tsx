@@ -13,15 +13,15 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-  DialogClose,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+  SheetFooter,
+  SheetClose,
+} from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -158,8 +158,8 @@ export function BulkReminderDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : handleClose())}>
-      <DialogTrigger render={trigger ? (
+    <Sheet open={open} onOpenChange={(o) => (o ? setOpen(true) : handleClose())}>
+      <SheetTrigger render={trigger ? (
         trigger as React.ReactElement
       ) : (
         <Button size="sm" className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs">
@@ -168,20 +168,20 @@ export function BulkReminderDialog({
         </Button>
       )} />
 
-      <DialogContent className="sm:max-w-[620px] max-h-[85vh] flex flex-col p-0 overflow-hidden">
+      <SheetContent side="right" className="w-full sm:max-w-md md:max-w-lg flex flex-col p-0 h-full">
         {/* Step 1: Recipient Selection & Message Previews */}
         {step === "SELECT" && (
           <>
-            <DialogHeader className="p-5 pb-3 border-b">
-              <div className="flex items-center justify-between">
+            <SheetHeader className="p-6 pb-4 border-b">
+              <div className="flex items-center justify-between pr-6">
                 <div>
-                  <DialogTitle className="text-base font-bold flex items-center gap-2">
+                  <SheetTitle className="text-base font-bold flex items-center gap-2">
                     <Send className="size-4 text-emerald-600" />
                     <span>Payment Reminder Broadcast</span>
-                  </DialogTitle>
-                  <DialogDescription className="text-xs">
+                  </SheetTitle>
+                  <SheetDescription className="text-xs">
                     Select customers with pending balances to receive billing reminders for {monthKey}.
-                  </DialogDescription>
+                  </SheetDescription>
                 </div>
                 <Badge variant="outline" className="text-xs font-semibold">
                   Cooldown: {cooldownDays}d
@@ -189,9 +189,9 @@ export function BulkReminderDialog({
               </div>
 
               {/* Selection Summary Bar */}
-              <div className="flex items-center justify-between pt-2 text-xs">
+              <div className="flex items-center justify-between pt-3 text-xs">
                 <span className="font-medium text-foreground">
-                  <strong>{selectedRecipients.length}</strong> of {recipients.length} selected • Total Due:{" "}
+                  <strong>{selectedRecipients.length}</strong> of {recipients.length} selected • Due:{" "}
                   <strong className="text-rose-600 dark:text-rose-400">
                     {formatINR(totalSelectedPending)}
                   </strong>
@@ -208,10 +208,10 @@ export function BulkReminderDialog({
                     : "Select All Eligible"}
                 </Button>
               </div>
-            </DialogHeader>
+            </SheetHeader>
 
             {/* Recipient List with Previews */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-2.5 max-h-[380px]">
+            <div className="flex-1 overflow-y-auto p-6 space-y-2.5">
               {recipients.length > 0 ? (
                 recipients.map((r) => {
                   const isSelected = selectedIds.has(r.customerId)
@@ -294,8 +294,8 @@ export function BulkReminderDialog({
               )}
             </div>
 
-            <DialogFooter className="p-4 border-t bg-muted/20 flex flex-col sm:flex-row gap-2 justify-between">
-              <DialogClose render={
+            <SheetFooter className="p-4 border-t bg-muted/20 flex flex-col sm:flex-row gap-2 justify-between">
+              <SheetClose render={
                 <Button variant="outline" size="sm" className="text-xs">
                   Cancel
                 </Button>
@@ -326,23 +326,23 @@ export function BulkReminderDialog({
                   <span>WhatsApp Queue ({selectedRecipients.length})</span>
                 </Button>
               </div>
-            </DialogFooter>
+            </SheetFooter>
           </>
         )}
 
         {/* Step 2: WhatsApp Sequential Queue (wa.me) */}
         {step === "QUEUE" && currentQueueItem && (
           <>
-            <DialogHeader className="p-5 pb-3 border-b">
-              <div className="flex items-center justify-between">
+            <SheetHeader className="p-6 pb-4 border-b">
+              <div className="flex items-center justify-between pr-6">
                 <div>
-                  <DialogTitle className="text-base font-bold flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                  <SheetTitle className="text-base font-bold flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
                     <Send className="size-4" />
                     <span>WhatsApp Send Queue</span>
-                  </DialogTitle>
-                  <DialogDescription className="text-xs">
+                  </SheetTitle>
+                  <SheetDescription className="text-xs">
                     Customer {queueIndex + 1} of {selectedRecipients.length}
-                  </DialogDescription>
+                  </SheetDescription>
                 </div>
                 <Badge variant="outline" className="text-xs font-mono font-semibold">
                   {queueIndex + 1} / {selectedRecipients.length}
@@ -358,9 +358,9 @@ export function BulkReminderDialog({
                   }}
                 />
               </div>
-            </DialogHeader>
+            </SheetHeader>
 
-            <div className="p-5 space-y-4">
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
               {/* Recipient Details Card */}
               <div className="rounded-xl border bg-muted/40 p-4 space-y-2">
                 <div className="flex items-center justify-between">
@@ -388,13 +388,13 @@ export function BulkReminderDialog({
                   <MessageSquare className="size-3.5 text-primary" />
                   <span>Prefilled WhatsApp Message ({currentQueueItem.language.toUpperCase()})</span>
                 </span>
-                <div className="p-3.5 rounded-lg border bg-background text-xs font-sans whitespace-pre-line leading-relaxed max-h-48 overflow-y-auto">
+                <div className="p-3.5 rounded-lg border bg-background text-xs font-sans whitespace-pre-line leading-relaxed max-h-56 overflow-y-auto">
                   {currentQueueItem.renderedMessage}
                 </div>
               </div>
             </div>
 
-            <DialogFooter className="p-4 border-t bg-muted/20 flex flex-col sm:flex-row gap-2 justify-between">
+            <SheetFooter className="p-4 border-t bg-muted/20 flex flex-col sm:flex-row gap-2 justify-between">
               <Button
                 variant="outline"
                 size="sm"
@@ -428,13 +428,13 @@ export function BulkReminderDialog({
                   <ChevronRight className="size-3.5" />
                 </Button>
               </div>
-            </DialogFooter>
+            </SheetFooter>
           </>
         )}
 
         {/* Step 3: API Progress View (if Cloud API used) */}
         {step === "API_PROGRESS" && (
-          <div className="p-8 text-center space-y-4">
+          <div className="p-8 text-center space-y-4 my-auto">
             {isApiPending ? (
               <>
                 <Loader2 className="size-10 text-emerald-600 animate-spin mx-auto" />
@@ -462,7 +462,7 @@ export function BulkReminderDialog({
             ) : null}
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }
