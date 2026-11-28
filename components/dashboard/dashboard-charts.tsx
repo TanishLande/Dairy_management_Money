@@ -77,15 +77,15 @@ export function DashboardCharts({
           <div className="space-y-0.5">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <TrendingUp className="size-4 text-primary" />
-              <span>Daily Billing Trend</span>
+              <span>दैनिक विक्री व बिल कल (Daily Billing Trend)</span>
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              Last 14 days order revenue in Rupees
+              मागील १४ दिवसांतील दैनंदिन विक्री व ग्राहकांचे बिल (₹)
             </p>
           </div>
           <Button asChild variant="ghost" size="sm" className="gap-1 text-xs">
             <Link href="/daily-orders">
-              <span>Orders</span>
+              <span>ऑर्डर्स</span>
               <ArrowUpRight className="size-3.5" />
             </Link>
           </Button>
@@ -115,8 +115,8 @@ export function DashboardCharts({
                     tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
                   />
                   <Tooltip
-                    formatter={(val: unknown) => [formatINR(Number(val) * 100), "Billed"]}
-                    labelFormatter={(label) => `Date: ${label}`}
+                    formatter={(val: unknown) => [formatINR(Number(val) * 100), "बिल"]}
+                    labelFormatter={(label) => `तारीख: ${label}`}
                     contentStyle={{
                       backgroundColor: "hsl(var(--card))",
                       borderColor: "hsl(var(--border))",
@@ -136,7 +136,7 @@ export function DashboardCharts({
               </ResponsiveContainer>
             ) : (
               <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
-                No orders recorded in the last 14 days
+                मागील १४ दिवसांत कोणतीही विक्री नोंद आढळली नाही
               </div>
             )}
           </div>
@@ -149,15 +149,15 @@ export function DashboardCharts({
           <div className="space-y-0.5">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Wallet className="size-4 text-emerald-600" />
-              <span>Payment Mode Breakdown</span>
+              <span>पैसे कसे जमा झाले (Payment Mode Split)</span>
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              Collections share by cash, UPI, card, and bank
+              रोख (Cash), ऑनलाईन (UPI), कार्ड व बँकेद्वारे आलेली रक्कम
             </p>
           </div>
           <Button asChild variant="ghost" size="sm" className="gap-1 text-xs">
             <Link href="/daily-ledger">
-              <span>Ledger</span>
+              <span>गल्ला</span>
               <ArrowUpRight className="size-3.5" />
             </Link>
           </Button>
@@ -184,7 +184,7 @@ export function DashboardCharts({
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(val: unknown) => [formatINR(Number(val) * 100), "Collected"]}
+                    formatter={(val: unknown) => [formatINR(Number(val) * 100), "जमा रक्कम"]}
                     contentStyle={{
                       backgroundColor: "hsl(var(--card))",
                       borderColor: "hsl(var(--border))",
@@ -201,7 +201,7 @@ export function DashboardCharts({
               </ResponsiveContainer>
             ) : (
               <div className="text-xs text-muted-foreground">
-                No collection records logged for this period
+                या कालावधीत कोणतीही जमा रक्कम नोंदवलेली नाही
               </div>
             )}
           </div>
@@ -214,15 +214,15 @@ export function DashboardCharts({
           <div className="space-y-0.5">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Package className="size-4 text-primary" />
-              <span>Top 5 Products by Revenue</span>
+              <span>सर्वात जास्त खपणारे ५ पदार्थ (Top 5 Products)</span>
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              Highest contributing products this month
+              या महिन्यात सर्वाधिक विक्री झालेले दूध व दुग्धजन्य पदार्थ
             </p>
           </div>
           <Button asChild variant="ghost" size="sm" className="gap-1 text-xs">
             <Link href="/products">
-              <span>Products</span>
+              <span>सर्व पदार्थ</span>
               <ArrowUpRight className="size-3.5" />
             </Link>
           </Button>
@@ -262,7 +262,7 @@ export function DashboardCharts({
             </div>
           ) : (
             <div className="h-44 flex items-center justify-center text-xs text-muted-foreground">
-              No product order data available for this month
+              या महिन्यात उत्पादनांची कोणतीही नोंद आढळली नाही
             </div>
           )}
         </CardContent>
@@ -274,15 +274,15 @@ export function DashboardCharts({
           <div className="space-y-0.5">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <AlertTriangle className="size-4 text-rose-600" />
-              <span>Top Pending Dues</span>
+              <span>सर्वात जास्त बाकी असलेले ग्राहक (Top Pending Dues)</span>
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              Customers with largest outstanding balances
+              ज्या ग्राहकांकडे जास्त पैसे बाकी आहेत त्यांची यादी
             </p>
           </div>
           <Button asChild variant="ghost" size="sm" className="gap-1 text-xs">
             <Link href="/pending-dues">
-              <span>View All</span>
+              <span>सर्व बाकीदार</span>
               <ArrowUpRight className="size-3.5" />
             </Link>
           </Button>
@@ -305,7 +305,7 @@ export function DashboardCharts({
                       </Link>
                       {c.daysOverdue > 30 && (
                         <Badge variant="destructive" className="text-[9px] px-1 py-0 h-4">
-                          {c.daysOverdue}d overdue
+                          {c.daysOverdue} दिवस बाकी
                         </Badge>
                       )}
                     </div>
@@ -323,7 +323,7 @@ export function DashboardCharts({
             </div>
           ) : (
             <div className="h-44 flex items-center justify-center text-xs text-muted-foreground">
-              All customer khata accounts are completely settled
+              सर्व ग्राहकांचे खाते पूर्ण चुकता (निरंक) आहे
             </div>
           )}
         </CardContent>

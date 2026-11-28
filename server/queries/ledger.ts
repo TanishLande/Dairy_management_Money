@@ -72,12 +72,20 @@ export async function getDailyLedgerData(dateString: string): Promise<DailyLedge
   }
 
   try {
-    // 1. Fetch existing daily ledger record
-    const existing = await db
-      .select()
-      .from(dailyLedgers)
-      .where(eq(dailyLedgers.date, dateString))
-      .limit(1)
+    // Parallelize ledger and order items fetching
+    const [existing, items] = await Promise.all([
+      db
+        .select()
+        .from(dailyLedgers)
+        .where(eq(dailyLedgers.date, dateString))
+        .limit(1),
+
+      db
+        .select({ amount: orderItems.amount })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .where(eq(orders.date, dateString)),
+    ])
 
     const ledger: DailyLedgerRecord = existing.length > 0
       ? {
@@ -91,13 +99,6 @@ export async function getDailyLedgerData(dateString: string): Promise<DailyLedge
           notes: existing[0].notes,
         }
       : defaultRecord
-
-    // 2. Fetch total billed from that day's orders
-    const items = await db
-      .select({ amount: orderItems.amount })
-      .from(orderItems)
-      .innerJoin(orders, eq(orderItems.orderId, orders.id))
-      .where(eq(orders.date, dateString))
 
     const totalBilled = items.reduce((sum, item) => sum + item.amount, 0)
     const totalReceived = ledger.cashReceived + ledger.upiReceived + ledger.cardReceived
@@ -144,30 +145,31 @@ export async function getMonthLedgerData(monthKey: string): Promise<MonthLedgerD
   }
 
   try {
-    // 1. Fetch all ledger rows for the month
-    const monthLedgers = await db
-      .select()
-      .from(dailyLedgers)
-      .where(and(gte(dailyLedgers.date, startDay), lte(dailyLedgers.date, endDay)))
-      .orderBy(asc(dailyLedgers.date))
+    // Fetch all ledger rows and order items for the month in parallel
+    const [monthLedgers, monthOrderItems] = await Promise.all([
+      db
+        .select()
+        .from(dailyLedgers)
+        .where(and(gte(dailyLedgers.date, startDay), lte(dailyLedgers.date, endDay)))
+        .orderBy(asc(dailyLedgers.date)),
 
-    const ledgerMap = new Map(monthLedgers.map((l) => [l.date, l]))
-
-    // 2. Fetch order items for the month
-    const monthOrderItems = await db
-      .select({
-        date: orders.date,
-        amount: orderItems.amount,
-      })
-      .from(orderItems)
-      .innerJoin(orders, eq(orderItems.orderId, orders.id))
-      .where(and(gte(orders.date, startDay), lte(orders.date, endDay)))
+      db
+        .select({
+          date: orders.date,
+          amount: orderItems.amount,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .where(and(gte(orders.date, startDay), lte(orders.date, endDay))),
+    ])
 
     const orderBilledMap = new Map<string, number>()
     for (const item of monthOrderItems) {
       const current = orderBilledMap.get(item.date) || 0
       orderBilledMap.set(item.date, current + item.amount)
     }
+
+    const ledgerMap = new Map(monthLedgers.map((l) => [l.date, l]))
 
     // 3. Generate all days in month
     const [yearStr, monthStr] = monthKey.split("-")

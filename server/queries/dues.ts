@@ -62,45 +62,85 @@ export async function getPendingDuesData(): Promise<PendingDuesPayload> {
   }
 
   try {
-    // 1. Fetch active customers
-    const allCustomers = await db
-      .select({
-        id: customers.id,
-        name: customers.name,
-        phone: customers.phone,
-        area: customers.area,
-        city: customers.city,
-        language: customers.language,
-        initialOpeningBalance: customers.openingBalance,
-      })
-      .from(customers)
-      .where(eq(customers.isActive, true))
-      .orderBy(asc(customers.name))
+    // Parallelize all queries across customers, khatas, orders, payments, and reminders
+    const [
+      allCustomers,
+      currentKhatas,
+      prevKhatas,
+      orderSums,
+      allMonthPayments,
+      allPayments,
+      reminders,
+    ] = await Promise.all([
+      db
+        .select({
+          id: customers.id,
+          name: customers.name,
+          phone: customers.phone,
+          area: customers.area,
+          city: customers.city,
+          language: customers.language,
+          initialOpeningBalance: customers.openingBalance,
+        })
+        .from(customers)
+        .where(eq(customers.isActive, true))
+        .orderBy(asc(customers.name)),
+
+      db
+        .select()
+        .from(monthlyKhatas)
+        .where(eq(monthlyKhatas.month, currentMonth)),
+
+      db
+        .select()
+        .from(monthlyKhatas)
+        .where(eq(monthlyKhatas.month, previousMonth)),
+
+      db
+        .select({
+          customerId: orders.customerId,
+          amount: orderItems.amount,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .where(and(gte(orders.date, startDay), lte(orders.date, endDay))),
+
+      db
+        .select({
+          id: payments.id,
+          customerId: payments.customerId,
+          amount: payments.amount,
+          mode: payments.mode,
+          date: payments.date,
+        })
+        .from(payments)
+        .where(eq(payments.khataMonth, currentMonth))
+        .orderBy(desc(payments.date)),
+
+      db
+        .select({
+          customerId: payments.customerId,
+          date: payments.date,
+          amount: payments.amount,
+          mode: payments.mode,
+        })
+        .from(payments)
+        .orderBy(desc(payments.date)),
+
+      db
+        .select({
+          customerId: reminderLogs.customerId,
+          channel: reminderLogs.channel,
+          sentAt: reminderLogs.sentAt,
+        })
+        .from(reminderLogs)
+        .orderBy(desc(reminderLogs.sentAt)),
+    ])
 
     if (allCustomers.length === 0) return emptyPayload
 
-    // 2. Fetch existing monthly_khatas for current and previous month
-    const currentKhatas = await db
-      .select()
-      .from(monthlyKhatas)
-      .where(eq(monthlyKhatas.month, currentMonth))
     const currentKhataMap = new Map(currentKhatas.map((k) => [k.customerId, k]))
-
-    const prevKhatas = await db
-      .select()
-      .from(monthlyKhatas)
-      .where(eq(monthlyKhatas.month, previousMonth))
     const prevKhataMap = new Map(prevKhatas.map((k) => [k.customerId, k.closingBalance]))
-
-    // 3. Fetch order sums in current month
-    const orderSums = await db
-      .select({
-        customerId: orders.customerId,
-        amount: orderItems.amount,
-      })
-      .from(orderItems)
-      .innerJoin(orders, eq(orderItems.orderId, orders.id))
-      .where(and(gte(orders.date, startDay), lte(orders.date, endDay)))
 
     const customerBilledMap = new Map<string, number>()
     let totalBilledMonth = 0
@@ -109,19 +149,6 @@ export async function getPendingDuesData(): Promise<PendingDuesPayload> {
       customerBilledMap.set(item.customerId, cur + item.amount)
       totalBilledMonth += item.amount
     }
-
-    // 4. Fetch all payments in current month
-    const allMonthPayments = await db
-      .select({
-        id: payments.id,
-        customerId: payments.customerId,
-        amount: payments.amount,
-        mode: payments.mode,
-        date: payments.date,
-      })
-      .from(payments)
-      .where(eq(payments.khataMonth, currentMonth))
-      .orderBy(desc(payments.date))
 
     const customerPaymentsMap = new Map<string, { totalPaid: number; advancePaid: number }>()
     let collectedThisMonth = 0
@@ -136,17 +163,6 @@ export async function getPendingDuesData(): Promise<PendingDuesPayload> {
       customerPaymentsMap.set(p.customerId, cur)
       collectedThisMonth += p.amount
     }
-
-    // 5. Fetch latest payment for each customer (across all time)
-    const allPayments = await db
-      .select({
-        customerId: payments.customerId,
-        date: payments.date,
-        amount: payments.amount,
-        mode: payments.mode,
-      })
-      .from(payments)
-      .orderBy(desc(payments.date))
 
     const latestPaymentMap = new Map<string, { date: string; amount: number; mode: string }>()
     const recentPaymentsMap = new Map<string, Array<{ date: string; amount: number; mode: string }>>()
@@ -165,16 +181,6 @@ export async function getPendingDuesData(): Promise<PendingDuesPayload> {
         recentPaymentsMap.set(p.customerId, list)
       }
     }
-
-    // 6. Fetch latest reminder sent for each customer
-    const reminders = await db
-      .select({
-        customerId: reminderLogs.customerId,
-        channel: reminderLogs.channel,
-        sentAt: reminderLogs.sentAt,
-      })
-      .from(reminderLogs)
-      .orderBy(desc(reminderLogs.sentAt))
 
     const latestReminderMap = new Map<string, { sentAt: string; channel: "WHATSAPP" | "SMS" }>()
     for (const r of reminders) {

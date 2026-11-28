@@ -11,6 +11,7 @@ import {
 } from "@/db/schema"
 import { eq, and, gte, lte } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 import {
   createPaymentSchema,
   updatePaymentSchema,
@@ -733,5 +734,242 @@ export async function deletePaymentAction(
   } catch (error) {
     console.error("[deletePaymentAction] Error:", error)
     return actionError(error instanceof Error ? error.message : "Failed to delete payment")
+  }
+}
+
+const khataRowUpdateSchema = z.object({
+  customerId: z.string().uuid(),
+  month: z.string().regex(/^\d{4}-\d{2}$/, "Invalid month (YYYY-MM)"),
+  totalBilled: z.number().min(0), // in paise
+  advancePaid: z.number().min(0), // in paise
+  totalPaid: z.number().min(0).default(0), // in paise
+  openingBalance: z.number().optional(), // in paise
+})
+
+const batchKhataUpdateSchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/, "Invalid month (YYYY-MM)"),
+  rows: z.array(khataRowUpdateSchema),
+})
+
+/**
+ * Direct Excel-style save for a single customer khata row.
+ * Owner enters monthly bill and advance; closing balance is auto-computed.
+ */
+export async function saveCustomerKhataRowAction(
+  rawInput: unknown
+): Promise<ActionResult<{ customerId: string; closingBalance: number }>> {
+  try {
+    if (!(await isAuthenticated())) {
+      return actionError("Unauthorized: Please log in to perform this action")
+    }
+
+    const parsed = khataRowUpdateSchema.safeParse(rawInput)
+    if (!parsed.success) {
+      return actionError(parsed.error.issues[0]?.message || "Invalid khata row data")
+    }
+
+    const { customerId, month, totalBilled, advancePaid, totalPaid } = parsed.data
+
+    return await db.transaction(async (tx) => {
+      // 1. Fetch existing khata row
+      const existing = await tx
+        .select()
+        .from(monthlyKhatas)
+        .where(
+          and(
+            eq(monthlyKhatas.customerId, customerId),
+            eq(monthlyKhatas.month, month)
+          )
+        )
+        .limit(1)
+
+      let openingBalance = parsed.data.openingBalance
+
+      if (openingBalance === undefined) {
+        if (existing.length > 0) {
+          openingBalance = existing[0].openingBalance
+        } else {
+          // Check previous month closing or customer initial opening balance
+          const prevMonth = getPreviousMonthKey(month)
+          const prevKhata = await tx
+            .select({ closingBalance: monthlyKhatas.closingBalance })
+            .from(monthlyKhatas)
+            .where(
+              and(
+                eq(monthlyKhatas.customerId, customerId),
+                eq(monthlyKhatas.month, prevMonth)
+              )
+            )
+            .limit(1)
+
+          if (prevKhata.length > 0) {
+            openingBalance = prevKhata[0].closingBalance
+          } else {
+            const cust = await tx
+              .select({ openingBalance: customers.openingBalance })
+              .from(customers)
+              .where(eq(customers.id, customerId))
+              .limit(1)
+            openingBalance = cust[0]?.openingBalance || 0
+          }
+        }
+      }
+
+      const closingBalance = calculateClosingBalance({
+        openingBalance,
+        totalBilled,
+        advancePaid,
+        totalPaid,
+      })
+
+      if (existing.length > 0) {
+        if (existing[0].status === "CLOSED") {
+          return actionError("Cannot edit a closed month. Reopen month first.")
+        }
+
+        await tx
+          .update(monthlyKhatas)
+          .set({
+            totalBilled,
+            advancePaid,
+            totalPaid,
+            closingBalance,
+            updatedAt: new Date(),
+          })
+          .where(eq(monthlyKhatas.id, existing[0].id))
+      } else {
+        await tx.insert(monthlyKhatas).values({
+          customerId,
+          month,
+          openingBalance,
+          totalBilled,
+          advancePaid,
+          totalPaid,
+          closingBalance,
+          status: "OPEN",
+        })
+      }
+
+      revalidatePath("/monthly-khata")
+      revalidatePath(`/monthly-khata/${customerId}`)
+      revalidatePath("/khata")
+      revalidatePath(`/khata/${customerId}`)
+      revalidatePath("/dues")
+      revalidatePath("/")
+
+      return actionSuccess({ customerId, closingBalance })
+    })
+  } catch (error) {
+    return actionError(
+      error instanceof Error ? error.message : "Failed to save khata row"
+    )
+  }
+}
+
+/**
+ * Direct Excel-style batch save for all customer rows in a month.
+ */
+export async function batchSaveCustomerKhataAction(
+  rawInput: unknown
+): Promise<ActionResult<{ updatedCount: number }>> {
+  try {
+    if (!(await isAuthenticated())) {
+      return actionError("Unauthorized: Please log in to perform this action")
+    }
+
+    const parsed = batchKhataUpdateSchema.safeParse(rawInput)
+    if (!parsed.success) {
+      return actionError(parsed.error.issues[0]?.message || "Invalid batch khata data")
+    }
+
+    const { month, rows } = parsed.data
+
+    return await db.transaction(async (tx) => {
+      let count = 0
+
+      // Fetch all existing rows for this month
+      const existingRows = await tx
+        .select()
+        .from(monthlyKhatas)
+        .where(eq(monthlyKhatas.month, month))
+
+      const existingMap = new Map(existingRows.map((r) => [r.customerId, r]))
+
+      // Fetch all customers for opening balances
+      const allCust = await tx
+        .select({ id: customers.id, openingBalance: customers.openingBalance })
+        .from(customers)
+
+      const custMap = new Map(allCust.map((c) => [c.id, c.openingBalance]))
+
+      // Previous month
+      const prevMonth = getPreviousMonthKey(month)
+      const prevRows = await tx
+        .select({ customerId: monthlyKhatas.customerId, closingBalance: monthlyKhatas.closingBalance })
+        .from(monthlyKhatas)
+        .where(eq(monthlyKhatas.month, prevMonth))
+
+      const prevMap = new Map(prevRows.map((r) => [r.customerId, r.closingBalance]))
+
+      for (const row of rows) {
+        const existing = existingMap.get(row.customerId)
+
+        let openingBalance = row.openingBalance
+        if (openingBalance === undefined) {
+          if (existing) {
+            openingBalance = existing.openingBalance
+          } else {
+            const prevClosing = prevMap.get(row.customerId)
+            openingBalance = prevClosing !== undefined ? prevClosing : (custMap.get(row.customerId) || 0)
+          }
+        }
+
+        const closingBalance = calculateClosingBalance({
+          openingBalance,
+          totalBilled: row.totalBilled,
+          advancePaid: row.advancePaid,
+          totalPaid: row.totalPaid,
+        })
+
+        if (existing) {
+          if (existing.status !== "CLOSED") {
+            await tx
+              .update(monthlyKhatas)
+              .set({
+                totalBilled: row.totalBilled,
+                advancePaid: row.advancePaid,
+                totalPaid: row.totalPaid,
+                closingBalance,
+                updatedAt: new Date(),
+              })
+              .where(eq(monthlyKhatas.id, existing.id))
+            count++
+          }
+        } else {
+          await tx.insert(monthlyKhatas).values({
+            customerId: row.customerId,
+            month,
+            openingBalance,
+            totalBilled: row.totalBilled,
+            advancePaid: row.advancePaid,
+            totalPaid: row.totalPaid,
+            closingBalance,
+            status: "OPEN",
+          })
+          count++
+        }
+      }
+
+      revalidatePath("/monthly-khata")
+      revalidatePath("/khata")
+      revalidatePath("/dues")
+      revalidatePath("/")
+
+      return actionSuccess({ updatedCount: count })
+    })
+  } catch (error) {
+    return actionError(
+      error instanceof Error ? error.message : "Failed to batch save khata sheet"
+    )
   }
 }

@@ -26,9 +26,9 @@ export function DashboardKpiToday({
   hasLedgerEntry,
 }: DashboardKpiTodayProps) {
   const paymentBreakdown = [
-    `Cash: ${formatINR(cashReceived)}`,
-    `UPI: ${formatINR(upiReceived)}`,
-    cardReceived > 0 ? `Card: ${formatINR(cardReceived)}` : null,
+    `रोख (Cash): ${formatINR(cashReceived)}`,
+    `ऑनलाईन (UPI): ${formatINR(upiReceived)}`,
+    cardReceived > 0 ? `कार्ड: ${formatINR(cardReceived)}` : null,
   ]
     .filter(Boolean)
     .join(" • ")
@@ -37,50 +37,54 @@ export function DashboardKpiToday({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold tracking-tight text-foreground flex items-center gap-2">
-          <span>Today&apos;s Operations</span>
-          <span className="text-xs font-normal text-muted-foreground">(Real-time IST)</span>
+          <span>आजचा व्यवहार (Today&apos;s Operations)</span>
+          <span className="text-xs font-normal text-muted-foreground">(थेट आजचा हिशोब • Real-time)</span>
         </h2>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 1. Today's Orders / Customer Deliveries */}
         <StatCard
-          title="Today's Orders"
+          title="आजचे ग्राहक वाटप (Today's Orders)"
           value={ordersCount.toLocaleString("en-IN")}
           icon={ShoppingCart}
           variant="default"
           description={
             ordersCount > 0
-              ? `${ordersCount} customer deliveries recorded`
-              : "No orders logged yet today"
+              ? `${ordersCount} ग्राहकांना दूध/माल वाटप केले`
+              : "आज अजून कोणत्याही ग्राहकाची नोंद नाही"
           }
         />
 
+        {/* 2. Today's Total Billing */}
         <StatCard
-          title="Today's Total Billing"
+          title="आजचे एकूण बिल (Today's Total Billing)"
           value={formatINR(billed)}
           icon={IndianRupee}
           variant="primary"
-          description="Sum of quantities × rate for today"
+          description="आज वाटप केलेल्या मालाचे एकूण बिल (दर × प्रमाण)"
         />
 
+        {/* 3. Today's Stock Purchased */}
         <StatCard
-          title="Today's Stock Purchased"
+          title="आजची दूध/माल खरेदी (Stock Purchased)"
           value={formatINR(stockPurchased)}
           icon={Truck}
           variant="warning"
           description={
             hasLedgerEntry
-              ? "Recorded in daily ledger"
-              : "Daily ledger not yet saved"
+              ? "दैनिक हिशोबात नोंद केली आहे"
+              : "आजचा खरेदी हिशोब अजून सेव्ह केला नाही"
           }
         />
 
+        {/* 4. Today's Money Received / Galla */}
         <StatCard
-          title="Today's Money Received"
+          title="आज आलेले पैसे / गल्ला (Money Received)"
           value={formatINR(totalReceived)}
           icon={WalletCards}
           variant="success"
-          description={paymentBreakdown || "No collections logged yet"}
+          description={paymentBreakdown || "आज अजून जमा रक्कम नोंदवलेली नाही"}
         />
       </div>
     </div>

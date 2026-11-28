@@ -12,10 +12,14 @@ import {
   Phone,
   MapPin,
   Languages,
+  Banknote,
+  FileText,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { CustomerFormSheet } from "./customer-form-sheet"
+import { PaymentDialog } from "@/components/khata/payment-dialog"
+import { monthKeyIST } from "@/lib/dates"
 import { toggleCustomerActiveAction } from "@/server/actions/customers"
 import type { CustomerWithBalance } from "@/server/queries/customers"
 
@@ -105,6 +109,36 @@ export function CustomerDetailHeader({ customer }: CustomerDetailHeaderProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            asChild
+            size="sm"
+            className="gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+          >
+            <Link href={`/monthly-khata/${customer.id}?month=${monthKeyIST()}`}>
+              <FileText className="size-3.5" />
+              <span>Khata Statement (खातावही)</span>
+            </Link>
+          </Button>
+
+          <PaymentDialog
+            customerId={customer.id}
+            customerName={customer.name}
+            monthKey={monthKeyIST()}
+            pendingBalancePaise={customer.pendingBalance > 0 ? customer.pendingBalance : 0}
+            onSuccess={() => router.refresh()}
+            trigger={
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 cursor-pointer shadow-2xs"
+                title="Record / Settle payment"
+              >
+                <Banknote className="size-3.5 text-emerald-600" />
+                <span>{customer.paidThisMonth > 0 ? "+ Add" : "+ Settle"}</span>
+              </Button>
+            }
+          />
+
           <Button
             size="sm"
             variant="outline"

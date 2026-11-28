@@ -94,86 +94,108 @@ export async function getDashboardData(): Promise<DashboardPayload> {
   }
 
   try {
-    // 1. TODAY'S METRICS: orders count and billed amount (using aggregated query)
-    const todayOrdersAggregate = await db
-      .select({
-        ordersCount: sql<number>`count(distinct ${orders.id})`,
-        billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
-      })
-      .from(orders)
-      .leftJoin(orderItems, eq(orders.id, orderItems.orderId))
-      .where(eq(orders.date, today))
+    // Run all dashboard aggregation queries concurrently in parallel
+    const [
+      todayOrdersAggregate,
+      todayLedgerRows,
+      monthOrdersAggregate,
+      monthPaymentsAggregate,
+      pendingDuesData,
+      trendAggregates,
+      paymentModeRows,
+      topProductRows,
+    ] = await Promise.all([
+      db
+        .select({
+          ordersCount: sql<number>`count(distinct ${orders.id})`,
+          billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
+        })
+        .from(orders)
+        .leftJoin(orderItems, eq(orders.id, orderItems.orderId))
+        .where(eq(orders.date, today)),
+
+      db
+        .select()
+        .from(dailyLedgers)
+        .where(eq(dailyLedgers.date, today))
+        .limit(1),
+
+      db
+        .select({
+          billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
+        })
+        .from(orders)
+        .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
+        .where(and(gte(orders.date, startDay), lte(orders.date, endDay))),
+
+      db
+        .select({
+          collected: sql<number>`coalesce(sum(${payments.amount}), 0)`,
+        })
+        .from(payments)
+        .where(and(gte(payments.date, startDay), lte(payments.date, endDay))),
+
+      getPendingDuesData(),
+
+      db
+        .select({
+          date: orders.date,
+          billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
+          ordersCount: sql<number>`count(distinct ${orders.id})`,
+        })
+        .from(orders)
+        .leftJoin(orderItems, eq(orders.id, orderItems.orderId))
+        .where(and(gte(orders.date, trendStartDate), lte(orders.date, today)))
+        .groupBy(orders.date)
+        .orderBy(asc(orders.date)),
+
+      db
+        .select({
+          mode: payments.mode,
+          amount: sql<number>`coalesce(sum(${payments.amount}), 0)`,
+        })
+        .from(payments)
+        .where(and(gte(payments.date, startDay), lte(payments.date, endDay)))
+        .groupBy(payments.mode),
+
+      db
+        .select({
+          id: products.id,
+          name: products.name,
+          unit: products.unit,
+          quantitySold: sql<number>`coalesce(sum(${orderItems.quantity}), 0)`,
+          revenue: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .innerJoin(products, eq(orderItems.productId, products.id))
+        .where(and(gte(orders.date, startDay), lte(orders.date, endDay)))
+        .groupBy(products.id, products.name, products.unit)
+        .orderBy(desc(sql`sum(${orderItems.amount})`))
+        .limit(5),
+    ])
 
     const todayOrderData = todayOrdersAggregate[0] || { ordersCount: 0, billed: 0 }
-
-    // Today's Daily Ledger
-    const todayLedgerRows = await db
-      .select()
-      .from(dailyLedgers)
-      .where(eq(dailyLedgers.date, today))
-      .limit(1)
-
     const todayLedger = todayLedgerRows[0]
     const cashReceived = todayLedger?.cashReceived || 0
     const upiReceived = todayLedger?.upiReceived || 0
     const cardReceived = todayLedger?.cardReceived || 0
     const totalReceived = cashReceived + upiReceived + cardReceived
 
-    // 2. THIS MONTH'S METRICS: total billed
-    const monthOrdersAggregate = await db
-      .select({
-        billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
-      })
-      .from(orders)
-      .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
-      .where(and(gte(orders.date, startDay), lte(orders.date, endDay)))
-
     const monthBilled = Number(monthOrdersAggregate[0]?.billed || 0)
-
-    // Payments collected in this month
-    const monthPaymentsAggregate = await db
-      .select({
-        collected: sql<number>`coalesce(sum(${payments.amount}), 0)`,
-      })
-      .from(payments)
-      .where(
-        and(
-          gte(payments.date, startDay),
-          lte(payments.date, endDay)
-        )
-      )
-
     const monthCollected = Number(monthPaymentsAggregate[0]?.collected || 0)
 
-    // Pending dues & KPIs from dues query
-    const pendingDuesData = await getPendingDuesData()
     const totalPending = pendingDuesData.kpis.totalPending
     const customersWithDuesCount = pendingDuesData.kpis.customersWithDues
 
-    // Collection %: if monthBilled > 0, calculate percentage, else 100%
     const collectionRate =
       monthBilled > 0
         ? Math.min(100, Math.round((monthCollected / monthBilled) * 1000) / 10)
         : 100
 
-    // 3. CHARTS DATA:
-    // a. Daily Billing Trend (last 14 days)
-    const trendAggregates = await db
-      .select({
-        date: orders.date,
-        billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
-        ordersCount: sql<number>`count(distinct ${orders.id})`,
-      })
-      .from(orders)
-      .leftJoin(orderItems, eq(orders.id, orderItems.orderId))
-      .where(and(gte(orders.date, trendStartDate), lte(orders.date, today)))
-      .groupBy(orders.date)
-      .orderBy(asc(orders.date))
-
     const trendMap = new Map(trendAggregates.map((t) => [t.date, t]))
     const dailyBillingTrend: DashboardPayload["charts"]["dailyBillingTrend"] = []
 
-    // Populate all 14 days continuous sequence
     for (let i = 13; i >= 0; i--) {
       const d = format(subDays(parseISO(today), i), "yyyy-MM-dd")
       const found = trendMap.get(d)
@@ -185,23 +207,12 @@ export async function getDashboardData(): Promise<DashboardPayload> {
       })
     }
 
-    // b. Payment Mode Split (from payments in current month, fallback to daily ledger if empty)
-    const paymentModeRows = await db
-      .select({
-        mode: payments.mode,
-        amount: sql<number>`coalesce(sum(${payments.amount}), 0)`,
-      })
-      .from(payments)
-      .where(and(gte(payments.date, startDay), lte(payments.date, endDay)))
-      .groupBy(payments.mode)
-
     let paymentModeSplit: PaymentModeSummaryItem[] = []
     if (paymentModeRows.length > 0) {
       paymentModeSplit = calculatePaymentModeDistribution(
         paymentModeRows.map((r) => ({ mode: r.mode, amount: Number(r.amount) }))
       )
     } else {
-      // Fallback from monthly ledger totals
       const ledgerTotals = await db
         .select({
           cash: sql<number>`coalesce(sum(${dailyLedgers.cashReceived}), 0)`,
@@ -220,23 +231,6 @@ export async function getDashboardData(): Promise<DashboardPayload> {
       }
       paymentModeSplit = calculatePaymentModeDistribution(items)
     }
-
-    // c. Top 5 Products by Revenue (current month)
-    const topProductRows = await db
-      .select({
-        id: products.id,
-        name: products.name,
-        unit: products.unit,
-        quantitySold: sql<number>`coalesce(sum(${orderItems.quantity}), 0)`,
-        revenue: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
-      })
-      .from(orderItems)
-      .innerJoin(orders, eq(orderItems.orderId, orders.id))
-      .innerJoin(products, eq(orderItems.productId, products.id))
-      .where(and(gte(orders.date, startDay), lte(orders.date, endDay)))
-      .groupBy(products.id, products.name, products.unit)
-      .orderBy(desc(sql`sum(${orderItems.amount})`))
-      .limit(5)
 
     const topProducts = topProductRows.map((p) => {
       const revenue = Number(p.revenue)

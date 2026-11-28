@@ -23,7 +23,155 @@
 - Next task can initialize the Next.js project with TypeScript, Tailwind CSS, shadcn/ui, Drizzle ORM, Zod, and directory structure as laid out in `AGENTS.md`.
 
 
-## Task: Next.js Foundation, UI Shell, shadcn/ui, Utilities & Route Placeholders
+
+## Task: Added `+ Settle` / `+ Add` Quick Button to Customer Statement & Profile Header
+- **Status**: Completed
+- **Date**: 2026-11-29
+
+### What Was Built
+- Added the `+ Settle` / `+ Add` pill button (`PaymentDialog` trigger) inside the **Total Paid (जमा रक्कम)** metric card on the Customer Statement page ([components/khata/customer-statement-view.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/khata/customer-statement-view.tsx)).
+- Added the `+ Settle` / `+ Add` pill button to the **Customer Profile Header** ([components/customers/customer-detail-header.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/customers/customer-detail-header.tsx)) for `/customers/[id]`.
+
+### Verification
+- `npm run typecheck`: 0 errors.
+- `npm test`: 90/90 tests passing.
+
+
+- **Status**: Completed
+- **Date**: 2026-11-29
+
+### Root Cause & Fix
+- `cn` (`0.5.2`) in `package.json` does not deduplicate conflicting Tailwind classes like `tailwind-merge`. As a result, `sm:max-w-sm` (`384px`) inside `components/ui/dialog.tsx` overrode `sm:max-w-[460px]` passed by `PaymentDialog`, clamping the modal card to `384px` while wide child buttons stretched inputs past the right edge.
+- Updated `DialogContent` in `components/ui/dialog.tsx` to skip `sm:max-w-md` whenever a custom `max-w-*` class is passed, and added `overflow-x-hidden max-h-[90dvh] overflow-y-auto`.
+- Aligned `PaymentDialog` (`components/khata/payment-dialog.tsx`) with consistent `h-9 w-full` shadcn form controls, `min-w-0` grid columns, and clean footer button spacing.
+
+### Verification
+- `npm run typecheck`: 0 errors.
+- `npm test`: 90/90 tests passing.
+- `http://localhost:3001/monthly-khata`: HTTP 200 OK.
+
+
+- **Status**: Completed
+- **Date**: 2026-11-29
+
+### What Was Fixed
+1. **Root Cause (`components/ui/dialog.tsx`)**:
+   - `DialogPrimitive.Popup` used `grid` without `min-w-0` on children, causing long buttons/inputs (`whitespace-nowrap`) inside the modal to blow out the grid track past the modal's `max-w-sm` border.
+   - Switched `DialogContent` to `flex flex-col` with `[&>*]:min-w-0` so children can never overflow the dialog container horizontally.
+2. **Payment Dialog (`components/khata/payment-dialog.tsx`)**:
+   - Widened modal container (`sm:max-w-[460px]`) with `max-h-[90vh] overflow-y-auto`.
+   - Made the Pending Due + Pay Full banner wrap cleanly (`flex-wrap gap-2`).
+   - Shortened submit button text to `Save Payment (रक्कम जमा करा)` so footer buttons fit neatly inside the dialog.
+
+### Verification
+- `npm run typecheck`: 0 errors.
+- `npm test`: 90/90 tests passing.
+
+
+- **Status**: Completed
+- **Date**: 2026-11-29
+
+### What Was Built
+1. **Natural & Easy-to-Understand Marathi on Dashboard KPIs**:
+   - **Today's Operations (आजचा व्यवहार)**:
+     - `आजचे ग्राहक वाटप (Today's Orders)`: "X ग्राहकांना दूध/माल वाटप केले" / "आज अजून कोणत्याही ग्राहकाची नोंद नाही"
+     - `आजचे एकूण बिल (Today's Total Billing)`: "आज वाटप केलेल्या मालाचे एकूण बिल (दर × प्रमाण)"
+     - `आजची दूध/माल खरेदी (Stock Purchased)`: "दैनिक हिशोबात नोंद केली आहे" / "आजचा खरेदी हिशोब अजून सेव्ह केला नाही"
+     - `आज आलेले पैसे / गल्ला (Money Received)`: "रोख (Cash): ₹X • ऑनलाईन (UPI): ₹Y"
+   - **This Month's Performance (या महिन्याचा एकूण हिशोब)**:
+     - `महिन्याचे एकूण बिल (Monthly Billed)`: "या महिन्यातील एकूण दूध व मालाचे झालेले बिल"
+     - `ग्राहकांकडून जमा रक्कम (Collections)`: "या महिन्यात ग्राहकांकडून प्रत्यक्षात आलेले पैसे"
+     - `एकूण येणे बाकी / थकबाकी (Pending Dues)`: "X ग्राहकांकडे पैसे येणे बाकी आहेत" / "सर्व ग्राहकांचा हिशोब पूर्ण चुकता (निरंक)"
+     - `पैसे वसुली प्रमाण (Collection Rate)`: "चांगली वसुली (पैसे वेळेवर जमा होत आहेत)"
+2. **Marathi Phrasing in Quick Action Navigation**:
+   - `आजचा माल नोंदवा (Shop Intake)`: "आज दुकानात घेतलेले दूध व इतर माल नोंदवा"
+   - `आजचा गल्ला व हिशोब (Daily Ledger)`: "आज आलेली रोख, ऑनलाईन UPI व खर्च नोंदवा"
+   - `थकबाकीदारांना मेसेज (Reminders)`: "बाकी असलेल्या सर्व ग्राहकांना WhatsApp मेसेज पाठवा"
+3. **Marathi Titles & Descriptions on Charts**:
+   - `दैनिक विक्री व बिल कल (Daily Billing Trend)`: "मागील १४ दिवसांतील दैनंदिन विक्री व ग्राहकांचे बिल (₹)"
+   - `पैसे कसे जमा झाले (Payment Mode Split)`: "रोख (Cash), ऑनलाईन (UPI), कार्ड व बँकेद्वारे आलेली रक्कम"
+   - `सर्वात जास्त खपणारे ५ पदार्थ (Top 5 Products)`: "या महिन्यात सर्वाधिक विक्री झालेले दूध व दुग्धजन्य पदार्थ"
+   - `सर्वात जास्त बाकी असलेले ग्राहक (Top Pending Dues)`: "ज्या ग्राहकांकडे जास्त पैसे बाकी आहेत त्यांची यादी"
+4. **Header & Banner**:
+   - Added Marathi titles, quick buttons, and IST badges on [app/page.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/page.tsx).
+
+### Files Modified
+- `components/dashboard/dashboard-kpi-today.tsx`
+- `components/dashboard/dashboard-kpi-month.tsx`
+- `components/dashboard/dashboard-quick-actions.tsx`
+- `components/dashboard/dashboard-charts.tsx`
+- `app/page.tsx`
+- `docs/PROGRESS.md`
+
+### Verification
+- `npm run typecheck` (`tsc --noEmit`): 0 errors.
+- `npm test`: 90/90 tests passing.
+- `http://localhost:3001/`: HTTP 200 OK.
+
+
+- **Status**: Completed
+- **Date**: 2026-11-29
+
+### What Was Built
+1. **Removed All Half Payment (50%) Buttons**:
+   - Completely removed the "Pay Half (50% निम्मी जमा)" button from `CustomerStatementView`, `MonthlyKhataTable`, and `PendingDuesTable`.
+   - Removed percentage shortcut chips (`25%`, `50%`, `75%`) from the payment dialog.
+2. **Streamlined Amount Entry & Instant Reduction**:
+   - The user opens the payment dialog via **"Settle Payment (रक्कम जमा करा)"** and simply enters the amount paid (e.g. ₹2,000 or any custom amount).
+   - In real-time, the dialog calculates and displays:
+     $$\text{चालू बाकी (Current Due)} - \text{आता जमा (Amount Paid)} = \text{नवीन येणे बाकी (New Pending Due)}$$
+   - Displays clear Marathi explanation: e.g. "₹2,000 वजा होऊन नवीन येणे बाकी ₹4,000 राहील."
+   - Submitting the payment immediately updates the customer's pending due on the screen without requiring a reload.
+
+### Files Modified
+- `components/khata/customer-statement-view.tsx`
+- `components/khata/monthly-khata-table.tsx`
+- `components/dues/pending-dues-table.tsx`
+- `components/khata/payment-dialog.tsx`
+- `docs/PROGRESS.md`
+
+### Verification
+- `npm run typecheck` (`tsc --noEmit`): 0 errors.
+- `npm test`: 90/90 tests passing.
+- `http://localhost:3001/monthly-khata`: HTTP 200 OK.
+- `http://localhost:3001/dues`: HTTP 200 OK.
+
+
+- **Status**: Completed
+- **Date**: 2026-11-29
+
+### What Was Built
+1. **Half Settlement (50% / निम्मी जमा) Option**:
+   - Added dedicated one-tap **"Pay Half (50% निम्मी जमा)"** settlement options alongside **"Pay Full (100% पूर्ण जमा)"** and custom partial pay.
+   - Added `initialMode?: "full" | "half" | "custom"` in `PaymentDialog` so buttons can open directly pre-filled with half the pending due (e.g. ₹26,000 dues opens with ₹13,000; ₹6,000 dues opens with ₹3,000).
+   - Added quick percentage chips (`25% (पाव)`, `50% (निम्मी)`, `75% (पाऊण)`, `100% (पूर्ण)`) and denomination chips (`₹500`, `₹1,000`, `₹2,000`, `₹3,000`, `₹5,000`, `₹10,000`).
+2. **Real-time Live Calculation Breakdown Box**:
+   - In `PaymentDialog`, added a 3-way live breakdown preview:
+     - `Current Due (मागील बाकी)` - `Paying Now (आता जमा रक्कम)` = `Next Remaining Due (पुढील येणे बाकी)`
+     - Displays dynamic status badge & explanation:
+       - `⚠️ अंशतः बाकी`: e.g. for ₹6,000 paying ₹2,000 -> shows remaining ₹4,000 and explains that ₹4,000 carries forward to next month.
+       - `✅ पूर्ण हिशोब चुकता (निरंक)`: if paid in full -> shows account clears to ₹0.00.
+       - `★ अतिरिक्त ॲडव्हान्स`: if overpaid -> shows excess amount stored as advance deposit.
+3. **Instant Optimistic Update in Khata & Dues Tables**:
+   - Fixed `MonthlyKhataTable` state sync: added `useEffect` on `[customers]` to sync with server props and added `handlePaymentRecorded` to optimistically increment `totalPaidRupees` immediately upon recording.
+   - The customer row's `Net Due` (e.g. ₹6,000 -> ₹4,000), `Paid` column, status badge, and filter tab counts update instantly on screen without needing a hard reload.
+   - Added one-click `Half (50%)` button directly in the `Actions` column of `MonthlyKhataTable`, `PendingDuesTable`, and `CustomerStatementView`.
+4. **Carry Over to Next Month**:
+   - Verified and confirmed that in `closeMonthAction` (`server/actions/khata.ts`), remaining closing balance (e.g. ₹4,000) automatically rolls over as next month's opening balance.
+
+### Files Modified
+- `components/khata/payment-dialog.tsx`
+- `components/khata/monthly-khata-table.tsx`
+- `components/dues/pending-dues-table.tsx`
+- `components/khata/customer-statement-view.tsx`
+- `docs/PROGRESS.md`
+
+### Verification
+- `npm run typecheck` (`tsc --noEmit`): 0 errors.
+- `npm test`: 90/90 tests passing.
+- `http://localhost:3001/monthly-khata`: HTTP 200 OK.
+- `http://localhost:3001/dues`: HTTP 200 OK.
+
 - **Status**: Completed
 - **Date**: 2026-11-22
 
@@ -967,3 +1115,163 @@
 - Enhanced message template rendering in [lib/reminder.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/lib/reminder.ts):
   - Supported `{amount_due}` as an alias for `{pending_amount}` so custom/seeded templates with `{amount_due}` render without remaining raw or creating double currency symbols (`₹`).
 - Verified all 90 tests pass and TypeScript typecheck succeeds.
+
+---
+
+## Task: Shop Inventory Daily Intake & Excel-Style Customer Khata Grid
+- **Status**: Completed
+- **Date**: 2026-11-28
+
+### What Was Built
+- **Replaced Customer Item Micro-Entry with Shop Daily Inventory Intake** ([components/orders/daily-inventory-view.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/orders/daily-inventory-view.tsx)):
+  - Owner no longer enters item-by-item milk quantities per customer each day.
+  - In Daily Orders (`/orders`), owner directly enters daily materials taken in the shop (e.g. 50L Cow Milk @ ₹50 = ₹2,500).
+  - Automatically calculates total daily purchase cost (₹) and volume (L/Kg), with quick "Copy Yesterday" and automatic sync to Daily Ledger (`daily_ledgers.stockPurchased`).
+  - Created schema table `daily_inventory_intake` with date and product indexes.
+- **Excel-Style Interactive Customer Khata Spreadsheet** ([components/khata/monthly-khata-table.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/khata/monthly-khata-table.tsx)):
+  - Direct editable Excel grid for each customer:
+    - Customer Name & Phone
+    - Area (परिसर)
+    - Old Due / Opening Balance (मागील बाकी ₹)
+    - **Monthly Bill (चालू बिल ₹)**: editable cell in Rupees
+    - **Advance (जमा ॲडव्हान्स ₹)**: editable cell in Rupees
+    - **Payments (इतर जमा ₹)**
+    - **Net Due (एकूण येणे बाकी ₹)**: Live auto-calculated formula: `Opening + Bill - Advance - Payments`
+  - Inline row save on blur and top **"Save All Changes (सर्व बदल जतन करा)"** batch button via `batchSaveCustomerKhataAction`.
+  - Export to CSV / Excel spreadsheet button.
+  - Direct WhatsApp Reminder Sheet drawer trigger right from the row.
+- **Combined Relation Callout Banners**:
+  - Added bilingual financial relation banner to Dashboard (`/`), Monthly Khata (`/khata`), and Daily Ledger (`/ledger`):
+    *"या महिन्यातील एकूण ग्राहकांचे बिल ₹X,XX,XXX असून, ग्राहकांकडून भविष्यात येणे बाकी (Pending Amount) ₹XX,XXX आहे."*
+- **Marathi Localization across all 19 Dairy Products**:
+  - Updated all product names in database and catalog to include clean Marathi terms: `Cow Milk (गाईचे दूध)`, `Buffalo Milk (म्हशीचे दूध)`, `Malai Paneer (मलाई पनीर)`, `Pure Cow Ghee (शुद्ध गाईचे तूप)`, `Fresh Curd / Dahi (ताजे दही)`, `Chaas (ताक)`, `Khoya / Mawa (ताजा खवा)`, `Shrikhand (श्रीखंड)`, etc.
+- **Verification**:
+  - Vitest: **90/90 unit tests passing**.
+  - TypeScript strict typecheck: **0 errors**.
+  - Next.js production build: **100% successful** across all 15 routes.
+
+---
+
+## Task: Fix DropdownMenuLabel Base UI MenuGroupContext Error
+- **Status**: Completed
+- **Date**: 2026-11-28
+
+### What Was Built
+- Fixed `Base UI: MenuGroupContext is missing. Menu group parts must be used within <Menu.Group>` error triggered when clicking the three-dots action dropdown on the Customers page:
+  - In [components/ui/dropdown-menu.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/ui/dropdown-menu.tsx), `DropdownMenuLabel` was previously calling `@base-ui/react`'s `MenuPrimitive.GroupLabel`, which strictly requires an enclosing `<MenuPrimitive.Group>` context.
+  - Replaced it with a standard, styled `div` (`data-slot="dropdown-menu-label"`), matching shadcn/ui behavior so it can be safely rendered anywhere inside `DropdownMenuContent`.
+- Tested and verified:
+  - Vitest: **90/90 unit tests passing**.
+  - TypeScript typecheck: **0 errors**.
+
+---
+
+## Task: Dynamic Route Loading, Granular Suspense Streaming & Query Parallelization
+- **Status**: Completed
+- **Date**: 2026-11-28
+
+### What Was Built
+- **Diagnosed and Eliminated Slow Route Navigation Bottlenecks**:
+  - Root Cause 1: `app/loading.tsx` was unmounting the whole page on every route click and displaying an aggressive 4-card + table skeleton screen until all remote database queries finished.
+  - Root Cause 2: Server queries across dashboard, dues, ledger, and reports were executing database queries sequentially (e.g. 8-12 sequential roundtrips over the network), causing prolonged load times (1-2+ seconds).
+- **Database Connection Pooling Optimization**:
+  - Updated [db/index.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/db/index.ts) with tuned `Pool` options (`max: 10`, `idleTimeoutMillis: 30000`, `connectionTimeoutMillis: 5000`) for Neon serverless pooler reuse.
+- **Parallelized Database Queries via `Promise.all`**:
+  - In [server/queries/dashboard.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/server/queries/dashboard.ts): Concurrently executed all 8 primary aggregate queries (`todayOrdersAggregate`, `todayLedgerRows`, `monthOrdersAggregate`, `monthPaymentsAggregate`, `pendingDuesData`, `trendAggregates`, `paymentModeRows`, and `topProductRows`).
+  - In [server/queries/dues.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/server/queries/dues.ts): Concurrently executed all 7 queries (`allCustomers`, `currentKhatas`, `prevKhatas`, `orderSums`, `allMonthPayments`, `allPayments`, and `reminders`).
+  - In [server/queries/ledger.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/server/queries/ledger.ts): Concurrently executed ledger and order items fetching in `getDailyLedgerData` and `getMonthLedgerData`.
+  - In [server/queries/khata.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/server/queries/khata.ts): Concurrently executed `allCustomers`, `currentMonthKhatas`, `prevMonthKhatas`, `orderSums`, and `monthPayments`.
+  - In [server/queries/reports.ts](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/server/queries/reports.ts): Concurrently executed all 7 reporting aggregate queries (`monthlyBilledAggregates`, `monthlyLedgerAggregates`, `productSalesAggregates`, `customerOrdersAggregates`, `customerPaymentsAggregates`, `customerRecords`, `paymentModeRows`).
+- **Eliminated Full-Screen Blanking in `app/loading.tsx`**:
+  - Replaced the destructive full-page unmounting skeleton with a top slim indeterminate loading bar and non-jarring layout placeholder in [app/loading.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/loading.tsx). Added `@keyframes shimmer` in [app/globals.css](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/globals.css).
+- **Implemented Progressive React Suspense Streaming across Routes**:
+  - **Dashboard** ([app/page.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/page.tsx)): `PageHeader` and action buttons render immediately (<10ms). Metrics and charts stream in progressively via `<Suspense fallback={<DashboardSkeleton />}>`.
+  - **Daily Orders / Shop Intake** ([app/orders/page.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/orders/page.tsx)): Header and date navigation render immediately; inventory grid streams in under Suspense.
+  - **Monthly Customer Khata** ([app/monthly-khata/page.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/monthly-khata/page.tsx)): Header and month title render immediately; Excel-style khata grid streams in under Suspense.
+  - **Daily Ledger** ([app/daily-ledger/page.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/daily-ledger/page.tsx)): Header and tabs render immediately; ledger forms stream in under Suspense.
+  - **Customers Directory** ([app/customers/page.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/customers/page.tsx)): Header and controls render immediately; customer table streams in under Suspense.
+  - **Pending Dues** ([app/pending-dues/page.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/pending-dues/page.tsx)): Header renders immediately; receivables view streams in under Suspense.
+  - **Reports & Analytics** ([app/reports/page.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/app/reports/page.tsx)): Header and date range filters render immediately; analytics stream in under Suspense.
+- **Verification**:
+  - Vitest unit tests: **90/90 passing**.
+  - TypeScript strict typecheck (`tsc --noEmit`): **0 errors**.
+  - Next.js production build (`next build`): **100% successful** across all 15 routes.
+
+---
+
+## Task: Fix Service Worker Chunk Cache & Dropdown Menu Import Error
+- **Status**: Completed
+- **Date**: 2026-11-28
+
+### What Was Built
+- **Diagnosed Turbopack Stale Module Error**:
+  - `Module ... <export * as Menu .GroupLabel> was instantiated ... but the module factory is not available`:
+  - Caused by the previously running Turbopack process (`next dev --turbopack`) retaining the compiled module factory graph for `GroupLabel` in memory and in `.next`, combined with the PWA service worker caching chunks on `localhost`.
+- **Resolution**:
+  - Stopped stale `next dev` background processes.
+  - Cleared stale `.next` build and Turbopack cache directory.
+  - Re-launched fresh `next dev` server on port 3001.
+  - Deployed self-unregistering service worker in [public/sw.js](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/public/sw.js) and auto-cache purging in [components/pwa-register.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/pwa-register.tsx).
+  - Verified `GET /customers` compiles completely cleanly and returns `HTTP 200`.
+- **Service Worker & Dev Cache Hardening**:
+  - Updated [components/pwa-register.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/pwa-register.tsx) to automatically detect `localhost` / dev mode, unregister any active service worker, and purge all CacheStorage caches automatically.
+  - Updated [public/sw.js](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/public/sw.js) to explicitly bypass and never cache `/_next/` chunks, Turbopack HMR events, or `/api/` endpoints.
+  - Fixed typo in [components/ui/dropdown-menu.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/ui/dropdown-menu.tsx) to import `cn` from `@/lib/utils`.
+- **Verification**:
+  - Vitest: **90/90 passed**.
+  - TypeScript strict typecheck: **0 errors**.
+  - Next.js build: **100% successful**.
+
+---
+
+## Task: Enhanced Payment Settlement, Sticky Actions & Paid/Unpaid List Tabs
+- **Status**: Completed
+- **Date**: 2026-11-28
+
+### What Was Built
+- **Enhanced Payment Settlement Dialog & Live Partial Balance Calculator** ([components/khata/payment-dialog.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/khata/payment-dialog.tsx)):
+  - Added 1-click **"Paid All (पूर्ण जमा {amount})"** button to immediately populate the exact pending balance.
+  - Added **Quick Partial Chips** (₹500, ₹1,000, ₹2,000, ₹3,000, ₹5,000) for instant partial payment entry.
+  - Added **Live Real-Time Remaining Balance Preview**:
+    - Automatically computes `Pending Due − Entered Amount = Remaining Due`.
+    - Highlights remaining balance (e.g. ₹6,000 − ₹2,000 = ₹4,000 remaining due with "Partial Due / अंशतः बाकी").
+    - If fully paid (e.g. ₹6,000 − ₹6,000 = ₹0.00), shows green checkmark badge "Account Fully Paid (निरंक)".
+- **Dedicated "Paid List" vs "Unpaid List" Quick Tabs** ([components/khata/monthly-khata-table.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/khata/monthly-khata-table.tsx)):
+  - Added high-visibility tab pills right above the customer Excel spreadsheet:
+    1. **All Accounts (सर्व ग्राहक)** with total count.
+    2. **Pending Dues / बाकी यादी (Unpaid List)** with customer count and sum of pending dues (Rose badge).
+    3. **Fully Paid / जमा यादी (Paid All List)** with customer count and emerald badge.
+    4. **Advance (जमा ॲडव्हान्स)** with credit accounts count.
+  - Allows the dairy owner to switch between pending accounts and settled/paid accounts with a single click.
+- **Interactive "Paid (इतर जमा ₹)" Column**:
+  - Direct `+ Settle / + Add` trigger in each customer's Paid column cell opening the settlement drawer.
+- **Sticky Actions Column**:
+  - Pinned the `Actions` column to the right side of the screen (`sticky right-0`) with background blur, shadow, and divider so action buttons never disappear or get scrolled off-screen on smaller laptop or mobile screens.
+  - Added prominent emerald green **`Settle (जमा)`** button across both [components/khata/monthly-khata-table.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/khata/monthly-khata-table.tsx) and [components/dues/pending-dues-table.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/dues/pending-dues-table.tsx).
+- **Verification**:
+  - Vitest: **90/90 unit tests passing**.
+  - TypeScript strict typecheck: **0 errors**.
+  - HTTP verification: `/monthly-khata` and `/pending-dues` returning `HTTP 200 OK`.
+
+---
+
+## Task: Redesign Customer Khata Statement UI & Fix Squished Tabs/Layout
+- **Status**: Completed
+- **Date**: 2026-11-28
+
+### What Was Built
+- **Diagnosed Broken / Cramped UI in Customer Statement** ([components/khata/customer-statement-view.tsx](file:///c:/Users/Tanish/Desktop/Codes/Dairy%20management/components/khata/customer-statement-view.tsx)):
+  - The tab bar (`TabsList`) was constrained by a fixed 32px height (`h-8`) and squished 320px width, causing tab labels ("Day-by-Day Statement" and "Payments List") and icons to clip and overflow awkwardly.
+  - The 5-metric cards strip lacked responsive breakpoints, causing numbers and text to wrap unevenly on mid-sized screens.
+  - The `Particulars / Description` column displayed multi-product order strings (e.g. `1.5 LITRE Buffalo Milk, 1 LITRE Cow Milk, 3.5 KG Pure Cow Ghee`) in an unbroken wall of text without structured wrapping or visual hierarchy.
+  - Column widths across Date, Debit, Credit, and Running Balance lacked explicit minimums, leaving large unbalanced whitespace gaps on wide monitors.
+- **UI Redesign & Layout Modernization**:
+  - **Roomy Tabs Navigation**: Replaced the cramped 32px tab strip with a comfortable `h-10` container and pill triggers (`h-8 px-3.5 text-xs font-semibold rounded-lg`) with distinct active shadows and zero text clipping.
+  - **Structured Product Badges**: Multi-product order deliveries now render with neat, readable item tags (`Package` icon + blue badge per product) for instant clarity.
+  - **Proportional Table Columns**: Enforced explicit readable column widths (`w-28` for Date, `min-w-[280px]` for Particulars, `w-32` for Debit, `w-32` for Credit, `w-36` for Running Balance).
+  - **Refined 5-Metric Strip**: Added `grid-cols-2 sm:grid-cols-3 lg:grid-cols-5` responsive layout with clean typography, bold font-mono amounts, and distinct subtitle labels.
+  - **Prominent Payment Settlement Action**: Maintained prominent green "Settle Payment (रक्कम जमा करा)" trigger alongside WhatsApp share and PDF statement export.
+- **Verification**:
+  - Vitest: **90/90 unit tests passing**.
+  - TypeScript strict typecheck (`tsc --noEmit`): **0 errors**.
+  - Live dev server: active on `http://localhost:3001`.

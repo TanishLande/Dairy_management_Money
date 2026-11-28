@@ -14,6 +14,9 @@ import {
   Calendar,
   FileText,
   Hash,
+  CheckCircle2,
+  ArrowRight,
+  TrendingDown,
 } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -27,6 +30,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -67,6 +71,7 @@ interface PaymentDialogProps {
   isMonthClosed?: boolean
   trigger?: React.ReactNode
   onSuccess?: () => void
+  onPaymentRecorded?: (amountPaise: number) => void
 }
 
 export function PaymentDialog({
@@ -77,6 +82,7 @@ export function PaymentDialog({
   isMonthClosed = false,
   trigger,
   onSuccess,
+  onPaymentRecorded,
 }: PaymentDialogProps) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -105,7 +111,7 @@ export function PaymentDialog({
   const watchedMode = watch("mode")
   const enteredPaise = rupeesToPaise(watchedAmount || "0")
 
-  // Fill full pending balance shortcut
+  // Fill full pending balance shortcut (पूर्ण जमा)
   const handlePayFullPending = () => {
     if (pendingBalancePaise > 0) {
       setValue("amountRupees", (pendingBalancePaise / 100).toString(), {
@@ -132,6 +138,7 @@ export function PaymentDialog({
           toast.success(`Payment of ${formatINR(paise)} recorded for ${customerName}`, {
             description: `Mode: ${values.mode} • Date: ${values.date}`,
           })
+          onPaymentRecorded?.(paise)
           reset()
           setOpen(false)
           onSuccess?.()
@@ -157,7 +164,7 @@ export function PaymentDialog({
         </Button>
       )} />
 
-      <DialogContent className="sm:max-w-[440px]">
+      <DialogContent className="sm:max-w-[460px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="size-5 text-emerald-600" />
@@ -175,10 +182,12 @@ export function PaymentDialog({
         )}
 
         {pendingBalancePaise > 0 && (
-          <div className="flex items-center justify-between rounded-lg bg-muted/60 p-2.5 border text-xs">
+          <div className="rounded-xl bg-muted/60 p-3 border border-border text-xs flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-muted-foreground block">Current Pending Due</span>
-              <span className="font-bold text-foreground text-sm">
+              <span className="text-muted-foreground block text-[11px] font-medium">
+                Current Pending Due (चालू येणे बाकी)
+              </span>
+              <span className="font-bold text-foreground text-base font-mono text-rose-600 dark:text-rose-400">
                 {formatINR(pendingBalancePaise)}
               </span>
             </div>
@@ -187,19 +196,19 @@ export function PaymentDialog({
               variant="outline"
               size="sm"
               onClick={handlePayFullPending}
-              className="text-xs h-7 gap-1"
+              className="text-xs h-8 gap-1 font-semibold text-emerald-700 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 cursor-pointer shrink-0"
             >
-              <Sparkles className="size-3 text-primary" />
-              <span>Pay Full</span>
+              <Sparkles className="size-3 text-emerald-600" />
+              <span>Pay Full (पूर्ण: {formatINR(pendingBalancePaise)})</span>
             </Button>
           </div>
         )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-1">
-          {/* Amount in Rupees */}
+          {/* Amount in Rupees entered by user */}
           <div className="space-y-1.5">
             <Label htmlFor="amountRupees" className="text-xs font-semibold">
-              Payment Amount (₹) <span className="text-destructive">*</span>
+              Enter Amount Paid (जमा केलेली रक्कम ₹) <span className="text-destructive">*</span>
             </Label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-semibold text-sm">
@@ -219,16 +228,76 @@ export function PaymentDialog({
             {errors.amountRupees && (
               <p className="text-xs text-destructive">{errors.amountRupees.message}</p>
             )}
-            {enteredPaise > 0 && (
-              <p className="text-[11px] text-muted-foreground">
-                In words/paise: {formatINR(enteredPaise)}
-              </p>
+
+            {/* Live Reduction from Pending Amount */}
+            {enteredPaise > 0 && pendingBalancePaise > 0 && (
+              <div className="mt-2 p-2.5 rounded-lg border bg-background/95 space-y-2 font-mono text-xs">
+                <div className="flex items-center justify-between text-[11px] font-sans font-semibold text-foreground border-b pb-1.5">
+                  <span>बाकी कपात हिशोब (Pending Reduction)</span>
+                  <span className="text-[10px] text-muted-foreground font-normal">Auto-reduced</span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="p-1 rounded bg-muted/40">
+                    <span className="text-[10px] font-sans text-muted-foreground block">चालू बाकी</span>
+                    <span className="font-bold text-rose-600 dark:text-rose-400">
+                      {formatINR(pendingBalancePaise)}
+                    </span>
+                  </div>
+
+                  <div className="p-1 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900">
+                    <span className="text-[10px] font-sans text-emerald-700 dark:text-emerald-300 block">आता जमा</span>
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                      - {formatINR(enteredPaise)}
+                    </span>
+                  </div>
+
+                  <div className="p-1 rounded bg-muted/40">
+                    <span className="text-[10px] font-sans text-muted-foreground block">नवीन येणे बाकी</span>
+                    <span className="font-bold">
+                      {enteredPaise >= pendingBalancePaise ? (
+                        <span className="text-emerald-600 dark:text-emerald-400">₹0.00</span>
+                      ) : (
+                        <span className="text-rose-600 dark:text-rose-400">
+                          {formatINR(pendingBalancePaise - enteredPaise)}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Explanation Banner */}
+                <div className="font-sans text-[11px] pt-0.5">
+                  {enteredPaise < pendingBalancePaise ? (
+                    <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-1.5 rounded border border-amber-200 dark:border-amber-900">
+                      <TrendingDown className="size-3.5 shrink-0 text-amber-600" />
+                      <span>
+                        {formatINR(enteredPaise)} वजा होऊन नवीन येणे बाकी <strong>{formatINR(pendingBalancePaise - enteredPaise)}</strong> राहील.
+                      </span>
+                    </div>
+                  ) : enteredPaise === pendingBalancePaise ? (
+                    <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 p-1.5 rounded border border-emerald-200 dark:border-emerald-900">
+                      <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600" />
+                      <span>
+                        खाते पूर्ण निरंक (₹0.00) होईल.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 p-1.5 rounded border border-purple-200 dark:border-purple-900">
+                      <Sparkles className="size-3.5 shrink-0 text-purple-600" />
+                      <span>
+                        बाकीपेक्षा <strong>{formatINR(enteredPaise - pendingBalancePaise)}</strong> जास्त रक्कम ॲडव्हान्स म्हणून जमा राहील.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
 
           {/* Mode & Date */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5 min-w-0">
               <Label className="text-xs font-semibold">Payment Mode</Label>
               <Select
                 value={watchedMode}
@@ -236,7 +305,7 @@ export function PaymentDialog({
                   if (val) setValue("mode", val as PaymentFormValues["mode"])
                 }}
               >
-                <SelectTrigger className="h-10 text-xs">
+                <SelectTrigger className="h-9 w-full text-xs">
                   <SelectValue placeholder="Select mode" />
                 </SelectTrigger>
                 <SelectContent>
@@ -274,7 +343,7 @@ export function PaymentDialog({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <Label htmlFor="date" className="text-xs font-semibold flex items-center gap-1">
                 <Calendar className="size-3 text-muted-foreground" />
                 <span>Payment Date</span>
@@ -282,7 +351,7 @@ export function PaymentDialog({
               <Input
                 id="date"
                 type="date"
-                className="h-10 text-xs"
+                className="h-9 w-full text-xs"
                 {...register("date")}
               />
               {errors.date && <p className="text-xs text-destructive">{errors.date.message}</p>}
@@ -318,7 +387,7 @@ export function PaymentDialog({
             />
           </div>
 
-          <DialogFooter className="pt-2 gap-2 sm:gap-0">
+          <DialogFooter className="pt-2 gap-2">
             <DialogClose render={
               <Button type="button" variant="outline" size="sm">
                 Cancel
@@ -332,10 +401,10 @@ export function PaymentDialog({
               {isPending ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Recording...</span>
+                  <span>Updating...</span>
                 </>
               ) : (
-                <span>Record Payment</span>
+                <span>Save Payment (रक्कम जमा करा)</span>
               )}
             </Button>
           </DialogFooter>

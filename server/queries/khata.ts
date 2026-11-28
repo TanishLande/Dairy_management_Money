@@ -61,30 +61,63 @@ export async function getMonthKhataData(monthKey: string): Promise<MonthKhataPay
   }
 
   try {
-    // 1. Fetch active customers
-    const allCustomers = await db
-      .select({
-        id: customers.id,
-        name: customers.name,
-        phone: customers.phone,
-        area: customers.area,
-        city: customers.city,
-        language: customers.language,
-        initialOpeningBalance: customers.openingBalance,
-      })
-      .from(customers)
-      .where(eq(customers.isActive, true))
-      .orderBy(asc(customers.name))
+    // Parallelize all 5 queries for customers, khatas, orders, and payments
+    const [
+      allCustomers,
+      currentMonthKhatas,
+      prevMonthKhatas,
+      orderSums,
+      monthPayments,
+    ] = await Promise.all([
+      db
+        .select({
+          id: customers.id,
+          name: customers.name,
+          phone: customers.phone,
+          area: customers.area,
+          city: customers.city,
+          language: customers.language,
+          initialOpeningBalance: customers.openingBalance,
+        })
+        .from(customers)
+        .where(eq(customers.isActive, true))
+        .orderBy(asc(customers.name)),
+
+      db
+        .select()
+        .from(monthlyKhatas)
+        .where(eq(monthlyKhatas.month, monthKey)),
+
+      db
+        .select()
+        .from(monthlyKhatas)
+        .where(eq(monthlyKhatas.month, previousMonth)),
+
+      db
+        .select({
+          customerId: orders.customerId,
+          amount: orderItems.amount,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .where(and(gte(orders.date, startDay), lte(orders.date, endDay))),
+
+      db
+        .select({
+          customerId: payments.customerId,
+          amount: payments.amount,
+          mode: payments.mode,
+        })
+        .from(payments)
+        .where(
+          // Payment either explicitly tagged to khataMonth or occurred in this month date range
+          eq(payments.khataMonth, monthKey)
+        ),
+    ])
 
     if (allCustomers.length === 0) {
       return emptyPayload
     }
-
-    // 2. Fetch existing monthly_khatas for this month
-    const currentMonthKhatas = await db
-      .select()
-      .from(monthlyKhatas)
-      .where(eq(monthlyKhatas.month, monthKey))
 
     const currentKhataMap = new Map(currentMonthKhatas.map((k) => [k.customerId, k]))
 
@@ -93,42 +126,13 @@ export async function getMonthKhataData(monthKey: string): Promise<MonthKhataPay
     const isMonthClosed = Boolean(closedKhata)
     const closedAt = closedKhata?.closedAt || null
 
-    // 3. Fetch previous month's closing balances (from monthly_khatas)
-    const prevMonthKhatas = await db
-      .select()
-      .from(monthlyKhatas)
-      .where(eq(monthlyKhatas.month, previousMonth))
-
     const prevKhataMap = new Map(prevMonthKhatas.map((k) => [k.customerId, k.closingBalance]))
 
-    // 4. Fetch orders in this month range
     const customerBilledMap = new Map<string, number>()
-    const orderSums = await db
-      .select({
-        customerId: orders.customerId,
-        amount: orderItems.amount,
-      })
-      .from(orderItems)
-      .innerJoin(orders, eq(orderItems.orderId, orders.id))
-      .where(and(gte(orders.date, startDay), lte(orders.date, endDay)))
-
     for (const item of orderSums) {
       const current = customerBilledMap.get(item.customerId) || 0
       customerBilledMap.set(item.customerId, current + item.amount)
     }
-
-    // 5. Fetch payments in this month (or assigned to this khataMonth)
-    const monthPayments = await db
-      .select({
-        customerId: payments.customerId,
-        amount: payments.amount,
-        mode: payments.mode,
-      })
-      .from(payments)
-      .where(
-        // Payment either explicitly tagged to khataMonth or occurred in this month date range
-        eq(payments.khataMonth, monthKey)
-      )
 
     const customerPaymentsMap = new Map<string, { totalPaid: number; advancePaid: number }>()
 

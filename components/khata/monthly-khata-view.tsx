@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   AlertTriangle,
   Lock,
   Unlock,
+  Send,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -216,6 +218,30 @@ export function MonthlyKhataView({ initialPayload }: MonthlyKhataViewProps) {
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      {/* Dairy Financial Balance & Relation Banner (डेअरी ताळेबंद व थकबाकी संबंध) */}
+      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-sm text-foreground">
+              डेअरी ताळेबंद व मासिक हिशोब (Dairy Monthly Financial Balance)
+            </span>
+            <Badge variant="secondary" className="text-[11px] font-mono">
+              {monthTitle}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            या महिन्यातील डेअरीचे एकूण ग्राहकांचे बिल <strong className="text-blue-600 dark:text-blue-400">{formatINR(totals.totalBilled)}</strong> असून, ग्राहकांकडून चालू/मागील महिन्यांची येणे बाकी (Pending Amount to Receive in Future) <strong className="text-rose-600 dark:text-rose-400">{formatINR(totals.totalPending)}</strong> शिल्लक आहे.
+          </p>
+        </div>
+
+        <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 shrink-0 shadow-xs">
+          <Link href="/dues">
+            <Send className="size-3.5 mr-1.5" />
+            <span>Send Reminders (थकबाकीदारांना मेसेज पाठवा)</span>
+          </Link>
+        </Button>
       </div>
 
       {/* Customers Monthly Khata Table */}

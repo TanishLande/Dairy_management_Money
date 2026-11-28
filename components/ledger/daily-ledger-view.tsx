@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import Link from "next/link"
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,6 +10,7 @@ import {
   Download,
   BookOpen,
   BarChart3,
+  Send,
 } from "lucide-react"
 import { subDays, addDays, parseISO, format } from "date-fns"
 import { Button } from "@/components/ui/button"
@@ -260,6 +262,25 @@ export function DailyLedgerView({
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
         {/* TAB 1: Day Entry & Computed Context */}
         <TabsContent value="day" className="space-y-6 mt-0">
+          {/* Financial Relation Banner */}
+          <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+            <div className="space-y-1">
+              <span className="font-bold text-sm text-foreground block">
+                दैनिक हिशोब आणि भविष्यातील येणे बाकी (Daily Income & Future Receivables)
+              </span>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                आज मिळालेली रोख, UPI व कार्ड कमाई येथे नोंदवा. ग्राहकांचे चालू महिन्याचे मासिक बिल व भविष्यातील येणे बाकी (Pending Amount) पाहण्यासाठी खातावही उघडा.
+              </p>
+            </div>
+
+            <Button asChild size="sm" variant="outline" className="text-xs h-9 gap-1.5 shrink-0 border-primary/30 text-primary hover:bg-primary/10">
+              <Link href="/khata">
+                <span>Customer Khata (खातावही पहा)</span>
+                <ChevronRight className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
+
           {/* Computed Context 4 StatCards */}
           <DailyLedgerContextCards context={dailyContext} />
 

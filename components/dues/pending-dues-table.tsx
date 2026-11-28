@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
 import {
   Search,
@@ -60,11 +60,34 @@ export function PendingDuesTable({
   const [sortBy, setSortBy] = useState<"pending" | "overdue" | "name">("pending")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc")
 
+  const [localDues, setLocalDues] = useState<CustomerDueRow[]>(dues)
+
+  useEffect(() => {
+    setLocalDues(dues)
+  }, [dues])
+
+  // Instant optimistic update when payment is recorded
+  const handlePaymentRecorded = (customerId: string, amountPaise: number) => {
+    setLocalDues((prev) =>
+      prev
+        .map((d) => {
+          if (d.customerId !== customerId) return d
+          const remaining = d.pendingBalance - amountPaise
+          return {
+            ...d,
+            pendingBalance: Math.max(remaining, 0),
+            totalPaid: d.totalPaid + amountPaise,
+          }
+        })
+        .filter((d) => d.pendingBalance > 0)
+    )
+  }
+
   // Filter dues
   const filteredDues = useMemo(() => {
     const minPaise = parseInt(minAmount, 10) * 100
 
-    return dues.filter((row) => {
+    return localDues.filter((row) => {
       // Search filter
       if (search.trim()) {
         const q = search.toLowerCase()
@@ -264,7 +287,9 @@ export function PendingDuesTable({
                 </TableHead>
                 <TableHead className="font-semibold">Last Payment</TableHead>
                 <TableHead className="font-semibold">Last Reminder</TableHead>
-                <TableHead className="text-right font-semibold pr-4">Actions</TableHead>
+                <TableHead className="text-right font-semibold pr-4 w-48 sticky right-0 bg-muted/95 backdrop-blur-xs z-10 border-l border-border/60 shadow-xs">
+                  Actions / जमा करा
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -354,25 +379,25 @@ export function PendingDuesTable({
                         )}
                       </TableCell>
 
-                      {/* Actions */}
-                      <TableCell className="text-right pr-4">
+                      {/* Actions (Sticky right column) */}
+                      <TableCell className="text-right pr-4 sticky right-0 bg-card/95 backdrop-blur-xs z-10 border-l border-border/40 shadow-xs">
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Record Payment */}
+                          {/* Settle Payment (Prominent Green) */}
                           <PaymentDialog
                             customerId={row.customerId}
                             customerName={row.name}
                             monthKey={monthKey}
                             pendingBalancePaise={row.pendingBalance}
+                            onPaymentRecorded={(amountPaise) => handlePaymentRecorded(row.customerId, amountPaise)}
                             onSuccess={onPaymentSuccess}
                             trigger={
                               <Button
-                                variant="outline"
                                 size="sm"
-                                className="h-7 px-2 text-[11px] gap-1 hover:text-emerald-600"
-                                title="Record Payment"
+                                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 font-semibold shadow-xs cursor-pointer"
+                                title="Settle Payment (रक्कम जमा करा)"
                               >
-                                <CreditCard className="size-3 text-emerald-600" />
-                                <span>Pay</span>
+                                <CreditCard className="size-3.5" />
+                                <span>Settle (जमा)</span>
                               </Button>
                             }
                           />
@@ -421,8 +446,11 @@ export function PendingDuesTable({
                   <TableCell className="text-right font-mono font-bold text-rose-600 dark:text-rose-400 text-sm">
                     {formatINR(totals.pending, { showPaise: false })}
                   </TableCell>
-                  <TableCell colSpan={4} className="text-right pr-4 text-xs font-normal text-muted-foreground">
+                  <TableCell colSpan={3} className="text-right pr-4 text-xs font-normal text-muted-foreground">
                     Avg due: {formatINR(Math.round(totals.pending / sortedDues.length))} / account
+                  </TableCell>
+                  <TableCell className="text-right pr-4 sticky right-0 bg-muted/95 backdrop-blur-xs z-10 border-l border-border/40 shadow-xs text-xs font-bold text-foreground">
+                    Total: {formatINR(totals.pending, { showPaise: false })}
                   </TableCell>
                 </TableRow>
               )}

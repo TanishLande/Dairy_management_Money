@@ -107,30 +107,100 @@ export async function getReportsData(
   }
 
   try {
-    // 1. PROFIT OVERVIEW (Grouped by Month)
-    // a. Monthly Billed from Orders
-    const monthlyBilledAggregates = await db
-      .select({
-        month: sql<string>`to_char(${orders.date}, 'YYYY-MM')`,
-        billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
-      })
-      .from(orders)
-      .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
-      .where(and(gte(orders.date, startDate), lte(orders.date, endDate)))
-      .groupBy(sql`to_char(${orders.date}, 'YYYY-MM')`)
-      .orderBy(sql`to_char(${orders.date}, 'YYYY-MM')`)
+    // Parallelize all reports aggregations in a single Promise.all batch
+    const [
+      monthlyBilledAggregates,
+      monthlyLedgerAggregates,
+      productSalesAggregates,
+      customerOrdersAggregates,
+      customerPaymentsAggregates,
+      customerRecords,
+      paymentModeRows,
+    ] = await Promise.all([
+      // 1. Monthly Billed from Orders
+      db
+        .select({
+          month: sql<string>`to_char(${orders.date}, 'YYYY-MM')`,
+          billed: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
+        })
+        .from(orders)
+        .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
+        .where(and(gte(orders.date, startDate), lte(orders.date, endDate)))
+        .groupBy(sql`to_char(${orders.date}, 'YYYY-MM')`)
+        .orderBy(sql`to_char(${orders.date}, 'YYYY-MM')`),
 
-    // b. Monthly Stock and Expenses from Daily Ledger
-    const monthlyLedgerAggregates = await db
-      .select({
-        month: sql<string>`to_char(${dailyLedgers.date}, 'YYYY-MM')`,
-        stockPurchased: sql<number>`coalesce(sum(${dailyLedgers.stockPurchased}), 0)`,
-        expenses: sql<number>`coalesce(sum(${dailyLedgers.otherExpenses}), 0)`,
-      })
-      .from(dailyLedgers)
-      .where(and(gte(dailyLedgers.date, startDate), lte(dailyLedgers.date, endDate)))
-      .groupBy(sql`to_char(${dailyLedgers.date}, 'YYYY-MM')`)
-      .orderBy(sql`to_char(${dailyLedgers.date}, 'YYYY-MM')`)
+      // 2. Monthly Stock and Expenses from Daily Ledger
+      db
+        .select({
+          month: sql<string>`to_char(${dailyLedgers.date}, 'YYYY-MM')`,
+          stockPurchased: sql<number>`coalesce(sum(${dailyLedgers.stockPurchased}), 0)`,
+          expenses: sql<number>`coalesce(sum(${dailyLedgers.otherExpenses}), 0)`,
+        })
+        .from(dailyLedgers)
+        .where(and(gte(dailyLedgers.date, startDate), lte(dailyLedgers.date, endDate)))
+        .groupBy(sql`to_char(${dailyLedgers.date}, 'YYYY-MM')`)
+        .orderBy(sql`to_char(${dailyLedgers.date}, 'YYYY-MM')`),
+
+      // 3. Product-wise sales
+      db
+        .select({
+          productId: products.id,
+          productName: products.name,
+          unit: products.unit,
+          quantitySold: sql<number>`coalesce(sum(${orderItems.quantity}), 0)`,
+          revenue: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
+          ordersCount: sql<number>`count(distinct ${orders.id})`,
+        })
+        .from(orderItems)
+        .innerJoin(orders, eq(orderItems.orderId, orders.id))
+        .innerJoin(products, eq(orderItems.productId, products.id))
+        .where(and(gte(orders.date, startDate), lte(orders.date, endDate)))
+        .groupBy(products.id, products.name, products.unit)
+        .orderBy(desc(sql`sum(${orderItems.amount})`)),
+
+      // 4. Customer orders in range
+      db
+        .select({
+          customerId: orders.customerId,
+          totalBilled: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
+          orderCount: sql<number>`count(distinct ${orders.id})`,
+        })
+        .from(orders)
+        .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
+        .where(and(gte(orders.date, startDate), lte(orders.date, endDate)))
+        .groupBy(orders.customerId),
+
+      // 5. Customer payments in range
+      db
+        .select({
+          customerId: payments.customerId,
+          totalPaid: sql<number>`coalesce(sum(${payments.amount}), 0)`,
+        })
+        .from(payments)
+        .where(and(gte(payments.date, startDate), lte(payments.date, endDate)))
+        .groupBy(payments.customerId),
+
+      // 6. Customer directory
+      db
+        .select({
+          id: customers.id,
+          name: customers.name,
+          phone: customers.phone,
+          area: customers.area,
+        })
+        .from(customers)
+        .orderBy(asc(customers.name)),
+
+      // 7. Payment-mode distribution
+      db
+        .select({
+          mode: payments.mode,
+          amount: sql<number>`coalesce(sum(${payments.amount}), 0)`,
+        })
+        .from(payments)
+        .where(and(gte(payments.date, startDate), lte(payments.date, endDate)))
+        .groupBy(payments.mode),
+    ])
 
     const monthsSet = new Set<string>()
     monthlyBilledAggregates.forEach((m) => monthsSet.add(m.month))
@@ -171,23 +241,6 @@ export async function getReportsData(
 
     const overallProfitMetrics = calculateProfitMetrics(totalBilled, totalStock, totalExpenses)
 
-    // 2. PRODUCT-WISE SALES
-    const productSalesAggregates = await db
-      .select({
-        productId: products.id,
-        productName: products.name,
-        unit: products.unit,
-        quantitySold: sql<number>`coalesce(sum(${orderItems.quantity}), 0)`,
-        revenue: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
-        ordersCount: sql<number>`count(distinct ${orders.id})`,
-      })
-      .from(orderItems)
-      .innerJoin(orders, eq(orderItems.orderId, orders.id))
-      .innerJoin(products, eq(orderItems.productId, products.id))
-      .where(and(gte(orders.date, startDate), lte(orders.date, endDate)))
-      .groupBy(products.id, products.name, products.unit)
-      .orderBy(desc(sql`sum(${orderItems.amount})`))
-
     let totalProductQty = 0
     let totalProductRevenue = 0
 
@@ -204,7 +257,7 @@ export async function getReportsData(
         quantitySold: qty,
         revenue: rev,
         averageRate,
-        percentageShare: 0, // will calculate below
+        percentageShare: 0,
         ordersCount: Number(p.ordersCount),
       }
     })
@@ -216,19 +269,6 @@ export async function getReportsData(
           : 0
     }
 
-    // 3. CUSTOMER-WISE SALES & PAYMENTS
-    // a. Customer orders in range
-    const customerOrdersAggregates = await db
-      .select({
-        customerId: orders.customerId,
-        totalBilled: sql<number>`coalesce(sum(${orderItems.amount}), 0)`,
-        orderCount: sql<number>`count(distinct ${orders.id})`,
-      })
-      .from(orders)
-      .innerJoin(orderItems, eq(orders.id, orderItems.orderId))
-      .where(and(gte(orders.date, startDate), lte(orders.date, endDate)))
-      .groupBy(orders.customerId)
-
     const customerOrderMap = new Map(
       customerOrdersAggregates.map((c) => [
         c.customerId,
@@ -236,76 +276,39 @@ export async function getReportsData(
       ])
     )
 
-    // b. Customer payments in range
-    const customerPaymentsAggregates = await db
-      .select({
-        customerId: payments.customerId,
-        totalPaid: sql<number>`coalesce(sum(${payments.amount}), 0)`,
-      })
-      .from(payments)
-      .where(and(gte(payments.date, startDate), lte(payments.date, endDate)))
-      .groupBy(payments.customerId)
-
     const customerPaymentMap = new Map(
       customerPaymentsAggregates.map((c) => [c.customerId, Number(c.totalPaid)])
-    )
-
-    // c. Fetch all active and involved customers
-    const involvedCustomerIds = Array.from(
-      new Set([...customerOrderMap.keys(), ...customerPaymentMap.keys()])
     )
 
     const customerRows: CustomerSalesRow[] = []
     let totalCustomerBilled = 0
     let totalCustomerPaid = 0
 
-    if (involvedCustomerIds.length > 0) {
-      const customerRecords = await db
-        .select({
-          id: customers.id,
-          name: customers.name,
-          phone: customers.phone,
-          area: customers.area,
+    for (const c of customerRecords) {
+      const orderData = customerOrderMap.get(c.id)
+      const paid = customerPaymentMap.get(c.id) || 0
+      if (orderData || paid > 0) {
+        const billed = orderData?.totalBilled || 0
+        const count = orderData?.orderCount || 0
+        const net = billed - paid
+
+        totalCustomerBilled += billed
+        totalCustomerPaid += paid
+
+        customerRows.push({
+          customerId: c.id,
+          customerName: c.name,
+          phone: c.phone,
+          area: c.area,
+          orderCount: count,
+          totalBilled: billed,
+          totalPaid: paid,
+          netBalance: net,
         })
-        .from(customers)
-        .orderBy(asc(customers.name))
-
-      for (const c of customerRecords) {
-        const orderData = customerOrderMap.get(c.id)
-        const paid = customerPaymentMap.get(c.id) || 0
-        if (orderData || paid > 0) {
-          const billed = orderData?.totalBilled || 0
-          const count = orderData?.orderCount || 0
-          const net = billed - paid
-
-          totalCustomerBilled += billed
-          totalCustomerPaid += paid
-
-          customerRows.push({
-            customerId: c.id,
-            customerName: c.name,
-            phone: c.phone,
-            area: c.area,
-            orderCount: count,
-            totalBilled: billed,
-            totalPaid: paid,
-            netBalance: net,
-          })
-        }
       }
     }
 
     customerRows.sort((a, b) => b.totalBilled - a.totalBilled)
-
-    // 4. PAYMENT-MODE REPORT
-    const paymentModeRows = await db
-      .select({
-        mode: payments.mode,
-        amount: sql<number>`coalesce(sum(${payments.amount}), 0)`,
-      })
-      .from(payments)
-      .where(and(gte(payments.date, startDate), lte(payments.date, endDate)))
-      .groupBy(payments.mode)
 
     let paymentDist: PaymentModeSummaryItem[] = []
     let totalPaymentsAmount = 0

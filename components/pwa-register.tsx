@@ -5,13 +5,18 @@ import { useEffect } from "react"
 export function PwaRegister() {
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker
-          .register("/sw.js")
-          .catch((err) => {
-            console.warn("[PWA] Service Worker registration failed:", err)
-          })
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const registration of registrations) {
+          registration.unregister().catch(() => {})
+        }
       })
+      if ("caches" in window) {
+        caches.keys().then((names) => {
+          for (const name of names) {
+            caches.delete(name).catch(() => {})
+          }
+        })
+      }
     }
   }, [])
 

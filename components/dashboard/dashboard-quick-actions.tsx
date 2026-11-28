@@ -19,7 +19,7 @@ export function DashboardQuickActions({
 }: DashboardQuickActionsProps) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {/* 1. Enter Today's Orders */}
+      {/* 1. Enter Today's Orders / Intake */}
       <Card className="hover:border-primary/50 transition-colors shadow-xs group">
         <CardContent className="p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -28,25 +28,25 @@ export function DashboardQuickActions({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm">Enter Today&apos;s Orders</span>
+                <span className="font-semibold text-sm">आजचा माल नोंदवा (Shop Intake)</span>
                 {ordersCount > 0 ? (
                   <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200">
-                    {ordersCount} logged
+                    {ordersCount} नोंदवले
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-200">
-                    Pending
+                    नोंद बाकी
                   </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Record morning milk & dairy quantities
+                आज दुकानात घेतलेले दूध व इतर माल नोंदवा
               </p>
             </div>
           </div>
           <Button asChild size="sm" variant="ghost" className="gap-1 text-primary group-hover:translate-x-0.5 transition-transform">
             <Link href="/daily-orders">
-              <span>Go</span>
+              <span>उघडा</span>
               <ArrowRight className="size-3.5" />
             </Link>
           </Button>
@@ -62,25 +62,25 @@ export function DashboardQuickActions({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm">Enter Today&apos;s Ledger</span>
+                <span className="font-semibold text-sm">आजचा गल्ला व हिशोब (Daily Ledger)</span>
                 {hasLedgerEntry ? (
                   <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200">
-                    Saved
+                    सेव्ह केले
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-200">
-                    Pending
+                    नोंद बाकी
                   </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Record milk purchase & cash collected
+                आज आलेली रोख, ऑनलाईन UPI व खर्च नोंदवा
               </p>
             </div>
           </div>
           <Button asChild size="sm" variant="ghost" className="gap-1 text-primary group-hover:translate-x-0.5 transition-transform">
             <Link href="/daily-ledger">
-              <span>Go</span>
+              <span>उघडा</span>
               <ArrowRight className="size-3.5" />
             </Link>
           </Button>
@@ -96,21 +96,21 @@ export function DashboardQuickActions({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm">Send Reminders</span>
+                <span className="font-semibold text-sm">थकबाकीदारांना मेसेज (Reminders)</span>
                 {customersWithDuesCount > 0 && (
-                  <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200">
-                    {customersWithDuesCount} pending
+                  <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 font-mono">
+                    {customersWithDuesCount} बाकीदार
                   </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Broadcast WhatsApp or SMS reminders
+                बाकी असलेल्या सर्व ग्राहकांना WhatsApp मेसेज पाठवा
               </p>
             </div>
           </div>
           <Button asChild size="sm" variant="ghost" className="gap-1 text-primary group-hover:translate-x-0.5 transition-transform">
             <Link href="/pending-dues">
-              <span>Go</span>
+              <span>पाठवा</span>
               <ArrowRight className="size-3.5" />
             </Link>
           </Button>

@@ -26,8 +26,21 @@ import { buildWhatsAppLink } from "@/lib/khata"
 import { sendSingleReminderAction, logReminderAction } from "@/server/actions/messaging"
 import type { CustomerDueRow } from "@/lib/dues"
 
+export interface SingleReminderCustomer {
+  customerId: string
+  name: string
+  phone: string
+  area?: string | null
+  language: "en" | "hi" | "mr"
+  pendingBalance: number
+  totalBilled?: number
+  totalPaid?: number
+  daysOverdue?: number
+  ageingBucket?: string
+}
+
 interface SingleReminderDialogProps {
-  customer: CustomerDueRow
+  customer: SingleReminderCustomer
   monthKey: string
   defaultMessage: string
   trigger?: React.ReactNode
@@ -141,7 +154,7 @@ export function SingleReminderDialog({
             <div className="text-right">
               <span className="text-muted-foreground block text-[11px]">Overdue Duration</span>
               <span className="font-semibold text-foreground">
-                {customer.daysOverdue} days ({customer.ageingBucket})
+                {customer.daysOverdue !== undefined ? `${customer.daysOverdue} days` : "Current Month"} {customer.ageingBucket ? `(${customer.ageingBucket})` : ""}
               </span>
             </div>
           </div>
